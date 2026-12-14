@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>{{TITLE}} · FamSwap slots</title>
+<style>
+:root {
+  --bg: #1b1b1b;
+  --surface: #222222;
+  --raised: #2b2b2b;
+  --line: #333333;
+  --line-strong: #474747;
+  --fg: #ececec;
+  --mut: #a3a3a3;
+  --dim: #707070;
+  --yours: #f0a43a;
+  --problem: #ef5a4a;
+  --chk-a: #262626;
+  --chk-b: #303030;
+  --text: "Bahnschrift", "DIN Alternate", "D-DIN", "Barlow", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", "SF Mono", Consolas, monospace;
+  --card-w: 220px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+html { scrollbar-gutter: stable; }
+html:has(dialog[open]) { overflow: hidden; }
+dialog, .insp, .faces { overscroll-behavior: contain; }
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 13px/1.45 var(--text);
+  display: grid;
+  grid-template-columns: 260px 1fr;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-size: 11.5px; }
+h1, h2, h3, h4 { font-family: var(--text); font-weight: 600; margin: 0; }
+
+.rail {
+  position: sticky; top: 0; height: 100vh; overflow: auto;
+  background: var(--surface); border-right: 1px solid var(--line);
+  padding: 20px 18px; display: flex; flex-direction: column; gap: 22px;
+}
+.wordmark { color: var(--dim); font-size: 12px; }
+.rail h1 { font-size: 26px; line-height: 1.05; font-stretch: condensed; margin-top: 4px; word-break: break-word; }
+.byline { color: var(--mut); margin: 4px 0 0; }
+.progress .n { font-size: 40px; line-height: 1; font-weight: 600; font-stretch: condensed; font-variant-numeric: tabular-nums; }
+.progress .n span { color: var(--dim); font-size: 20px; font-weight: 400; }
+.progress p { margin: 4px 0 10px; color: var(--mut); }
+.bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; display: flex; }
+.bar i { display: block; background: var(--yours); }
+.bar i.b { background: var(--mut); }
+nav { display: grid; gap: 2px; margin: 0 -6px; }
+nav button {
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; text-align: left;
+  border: 0; background: none; border-radius: 4px; padding: 6px;
+}
+nav button:hover { background: var(--raised); }
+nav .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav .c { font: 11.5px var(--mono); color: var(--mut); font-variant-numeric: tabular-nums; }
+nav .bad { grid-column: 1 / -1; color: var(--problem); font-size: 12px; margin-top: -2px; }
+nav .bar { grid-column: 1 / -1; height: 2px; }
+.rail-foot { margin-top: auto; color: var(--dim); font-size: 12px; }
+
+main { min-width: 0; padding-bottom: 60px; }
+.toolbar {
+  position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 28px;
+}
+.search { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; max-width: 340px; height: 32px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: var(--dim); }
+.search:focus-within { border-color: var(--line-strong); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg); }
+.search input::placeholder { color: var(--dim); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); color: var(--mut); height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:hover { color: var(--fg); }
+.seg button.on { background: var(--raised); color: var(--fg); }
+.seg .k { font: 11px var(--mono); color: var(--dim); }
+.seg button.on .k { color: var(--mut); }
+.swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid var(--line-strong); }
+.size { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); margin-left: auto; }
+input[type=range] { accent-color: var(--fg); width: 110px; }
+
+.overview { padding: 18px 28px 0; }
+.ticks { display: flex; gap: 1px; height: 16px; }
+.ticks a { flex: 1; min-width: 1px; background: var(--line-strong); }
+.ticks a.custom { background: var(--yours); }
+.ticks a.blank { background: var(--mut); }
+.ticks a.problem { background: var(--problem); }
+.ticks a.out { opacity: .2; }
+.ticks a:hover { outline: 1px solid var(--fg); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; color: var(--dim); font-size: 12px; }
+.legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px; }
+
+.notice { margin: 16px 28px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; color: var(--mut); background: var(--surface); }
+.notice b { color: var(--fg); font-weight: 600; }
+
+.attention { margin: 22px 28px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.attention > header { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.attention h2 { font-size: 15px; }
+.attention h2 span { color: var(--problem); }
+.attention header p { margin: 0; color: var(--dim); }
+.attention ol { list-style: none; margin: 0; padding: 0; }
+.attention li { display: grid; grid-template-columns: minmax(240px, 2fr) 3fr; gap: 16px; align-items: start; padding: 12px 14px; border-top: 1px solid var(--line); }
+.attention li:first-child { border-top: 0; }
+.attention .advice { color: var(--dim); margin-top: 3px; }
+.attention .slots { display: flex; flex-wrap: wrap; gap: 6px; }
+.attention .slot { border: 1px solid var(--line-strong); background: var(--raised); border-radius: 4px; padding: 3px 8px; font: 11.5px var(--mono); color: var(--fg); }
+.attention .slot:hover { border-color: var(--mut); }
+.attention .slot span { color: var(--dim); margin-left: 6px; }
+.attention .m { color: var(--fg); }
+.attention .m.err::before { content: "Error: "; color: var(--problem); font-weight: 600; }
+
+section.grp { padding: 34px 28px 0; }
+.grp > header { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
+.grp h2 { font-size: 21px; font-stretch: condensed; }
+.grp .count { font: 12px var(--mono); color: var(--mut); }
+.grp .hint { color: var(--dim); justify-self: end; text-align: right; max-width: 60ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-w), 1fr)); gap: 16px 12px; }
+.anim { margin-bottom: 22px; }
+.anim > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.anim .path { font: 12px var(--mono); }
+.anim .path span { color: var(--dim); }
+.anim .frames { font: 11.5px var(--mono); color: var(--mut); }
+.anim .mixed { color: var(--problem); }
+.anim .grid { grid-template-columns: repeat(auto-fill, minmax(calc(var(--card-w) * .72), 1fr)); gap: 10px 8px; }
+
+.card { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.frame {
+  position: relative; display: block; aspect-ratio: var(--ar, 16 / 9); overflow: hidden; border-radius: 4px;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(var(--chk-a) 0 25%, var(--chk-b) 0 50%) 0 0 / 14px 14px;
+}
+body.bg-dark .frame, body.bg-dark .canvas { background: #0d0d0d; }
+body.bg-light .frame, body.bg-light .canvas { background: #e8e8e8; }
+.card:hover .frame { border-color: var(--line-strong); }
+.card.problem .frame { border-color: var(--problem); }
+.frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.frame img.o { filter: grayscale(.85); opacity: .55; }
+body.v-orig .frame img.o { filter: none; opacity: 1; }
+.frame .r { clip-path: inset(0 0 0 50%); }
+.frame .l { clip-path: inset(0 50% 0 0); }
+.frame .div { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--fg); }
+.frame .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: 11px var(--mono); }
+.frame .dur { position: absolute; right: 6px; bottom: 6px; font: 10.5px var(--mono); padding: 2px 5px; border-radius: 3px; background: rgba(0,0,0,.7); }
+.cap { display: grid; padding: 6px 1px 0; }
+.cap .nm { font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.original .cap .nm { color: var(--mut); }
+.cap .meta { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap .meta .bad { color: var(--problem); }
+.anim .cap .nm { font-size: 11px; }
+
+.empty { padding: 70px 28px; text-align: center; color: var(--mut); }
+.empty button { margin-top: 12px; border: 1px solid var(--line-strong); background: var(--raised); border-radius: 4px; height: 30px; padding: 0 12px; }
+
+dialog { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--fg); }
+dialog[open] { animation: fade .12s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+.lt { display: grid; grid-template-columns: 1fr 340px; height: 100%; }
+.lt-main { display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; min-height: 0; }
+.lt-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px 10px; border-bottom: 1px solid var(--line); }
+.crumbs { color: var(--dim); font: 11.5px var(--mono); }
+.lt-head h3 { font-size: 19px; font-stretch: condensed; word-break: break-all; }
+.grow { flex: 1; }
+.pos { font: 11.5px var(--mono); color: var(--dim); }
+.btn { height: 30px; min-width: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--mut); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn:hover { color: var(--fg); border-color: var(--line-strong); }
+.btn.on { color: var(--fg); background: var(--raised); border-color: var(--line-strong); }
+.modes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 20px; }
+.opacity { display: none; align-items: center; gap: 8px; color: var(--mut); }
+.opacity.on { display: inline-flex; }
+.stage { min-height: 0; padding: 6px 20px 12px; display: grid; gap: 12px; }
+.stage.two { grid-template-columns: 1fr 1fr; }
+.pane { min-width: 0; min-height: 0; display: grid; }
+.pane .lab { position: absolute; z-index: 4; left: 8px; top: 8px; padding: 2px 6px; border-radius: 3px; background: rgba(0,0,0,.72); color: var(--mut); pointer-events: none; }
+.pane .lab.y { color: var(--yours); }
+.box { container-type: size; min-height: 0; display: grid; place-items: center; }
+.canvas {
+  position: relative; aspect-ratio: var(--ar); width: min(100cqw, 100cqh * var(--arn)); overflow: hidden; border-radius: 4px;
+  border: 1px solid var(--line);
+  background: repeating-conic-gradient(var(--chk-a) 0 25%, var(--chk-b) 0 50%) 0 0 / 16px 16px;
+}
+.canvas > img, .canvas > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.canvas.pixel img { image-rendering: pixelated; }
+.canvas .none { position: absolute; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--mut); padding: 20px; }
+.handle { position: absolute; top: 0; bottom: 0; z-index: 3; width: 0; }
+.handle::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--fg); }
+.handle::after { content: ""; position: absolute; top: 50%; left: -9px; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--fg); border: 4px solid var(--bg); }
+.canvas[data-swipe] { cursor: ew-resize; touch-action: none; }
+.tags { position: absolute; z-index: 4; left: 8px; right: 8px; top: 8px; display: flex; justify-content: space-between; pointer-events: none; }
+.tags span { padding: 2px 6px; border-radius: 3px; background: rgba(0,0,0,.72); color: var(--mut); }
+.tags span + span { color: var(--yours); }
+.area { position: absolute; z-index: 5; border: 1px dashed var(--fg); box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; display: none; }
+.show-area .area { display: block; }
+.mrect { position: absolute; border: 1px dashed var(--yours); pointer-events: none; }
+.faces { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; align-content: start; overflow: auto; }
+.faces figure { margin: 0; display: grid; gap: 6px; }
+.faces figcaption { color: var(--mut); }
+.faces .canvas { width: 100%; }
+.transport { display: none; align-items: center; gap: 8px; padding: 8px 20px 14px; border-top: 1px solid var(--line); }
+.transport.on { display: flex; }
+.transport .scrub { flex: 1; width: auto; }
+.transport .time { font: 11.5px var(--mono); color: var(--mut); min-width: 160px; text-align: right; font-variant-numeric: tabular-nums; }
+.transport select { height: 30px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+.play { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--fg); color: var(--bg); display: grid; place-items: center; }
+.insp { border-left: 1px solid var(--line); background: var(--surface); overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 18px; }
+.state { font-weight: 600; }
+.state.custom { color: var(--yours); }
+dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+dt { color: var(--dim); }
+dd { margin: 0; font: 12px var(--mono); word-break: break-all; }
+.insp h4 { font-size: 13px; margin-bottom: 6px; }
+.issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.issues li { color: var(--fg); }
+.issues li.e::before { content: "Error: "; color: var(--problem); font-weight: 600; }
+.issues li.w::before { content: "Warning: "; color: var(--problem); }
+.path { display: flex; gap: 8px; align-items: center; padding: 7px 7px 7px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+.path code { flex: 1; font: 11.5px var(--mono); word-break: break-all; }
+.note { margin: 0; color: var(--mut); }
+.note + .note { margin-top: 8px; }
+.note code { font: 11.5px var(--mono); color: var(--fg); word-break: break-all; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 7px 12px; border-radius: 4px; background: var(--fg); color: var(--bg); opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 20; }
+.toast.on { opacity: 1; }
+
+
+.edit { width: 100%; justify-content: space-between; }
+.edit small { color: var(--dim); font-size: 12px; }
+.edit small.dirty { color: var(--yours); }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
+.btn.primary:hover { color: var(--bg); background: #fff; }
+.cfg-wrap { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+.cfg-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+.cfg-head h3 { font-size: 19px; font-stretch: condensed; }
+#cfg-state { color: var(--mut); }
+#cfg-state.dirty { color: var(--yours); }
+.cfg-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 34%); min-height: 0; }
+.cfg-form { overflow: auto; overscroll-behavior: contain; padding: 0 28px 80px; }
+.cfg-form section { display: grid; gap: 12px; padding: 22px 0; border-bottom: 1px solid var(--line); max-width: 880px; }
+.cfg-form h4 { font-size: 15px; }
+.cfg-form .help { margin: -6px 0 0; color: var(--dim); }
+.field { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; align-items: center; }
+.field > label { color: var(--mut); }
+.field .msg { grid-column: 2; font-size: 12px; color: var(--problem); }
+.inp { width: 100%; height: 30px; padding: 0 9px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: var(--fg); }
+.inp:hover { border-color: var(--line-strong); }
+.inp::placeholder { color: var(--dim); }
+textarea.inp { height: auto; min-height: 64px; padding: 7px 9px; resize: vertical; line-height: 1.45; }
+.inp.bad { border-color: var(--problem); }
+.fits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fit { display: grid; gap: 2px; text-align: left; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+.fit small { color: var(--dim); }
+.fit.on { border-color: var(--fg); background: var(--raised); }
+.names { display: grid; grid-template-columns: minmax(150px, 190px) 1fr 1fr; gap: 6px 10px; align-items: center; }
+.names .hd { color: var(--dim); font-size: 12px; }
+.names .lang small { display: block; color: var(--dim); font: 11px var(--mono); }
+.rows { display: grid; gap: 6px; }
+.row { display: grid; gap: 8px; align-items: center; }
+.row.blank { grid-template-columns: 1fr 120px 30px; }
+.row.ov { grid-template-columns: minmax(160px, 240px) 150px 1fr 30px; }
+.row.rp { grid-template-columns: 150px 1fr 1fr 30px; }
+.row .count { font: 11.5px var(--mono); color: var(--mut); }
+.row .count.zero { color: var(--problem); }
+.adds { display: flex; flex-wrap: wrap; gap: 8px; }
+.cfg-preview { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; border-left: 1px solid var(--line); background: var(--surface); }
+.cfg-preview > header { padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--mut); }
+.cfg-preview pre { margin: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 16px; font: 12px/1.55 var(--mono); color: var(--mut); white-space: pre-wrap; word-break: break-word; }
+.cfg-preview pre .c { color: var(--dim); }
+.cfg-preview pre .h { color: var(--fg); font-weight: 600; }
+.cfg-preview > p { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--dim); }
+.blank-ctl { display: grid; gap: 8px; }
+
+@media (max-width: 1100px) {
+  .cfg-body { grid-template-columns: 1fr; grid-template-rows: 1fr 40vh; }
+  .cfg-preview { border-left: 0; border-top: 1px solid var(--line); }
+  .names, .row.ov, .row.rp { grid-template-columns: 1fr; }
+  body { grid-template-columns: 1fr; }
+  .rail { position: static; height: auto; }
+  .rail-foot { display: none; }
+  .lt { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .insp { max-height: 40vh; border-left: 0; border-top: 1px solid var(--line); }
+  .attention li { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
+</style>
+</head>
+<body>
+
+<aside class="rail">
+  <div>
+    <div class="wordmark">FamSwap</div>
+    <h1 id="title"></h1>
+    <p class="byline" id="byline"></p>
+  </div>
+  <button class="btn edit" id="open-cfg">Edit character.toml <small id="cfg-badge"></small></button>
+  <div class="progress">
+    <div class="n" id="done"></div>
+    <p>slots replaced</p>
+    <div class="bar" id="done-bar"></div>
+  </div>
+  <nav id="nav" aria-label="Groups"></nav>
+  <div class="rail-foot mono" id="gen"></div>
+</aside>
+
+<main>
+  <div class="toolbar">
+    <label class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search by file, folder or description" autocomplete="off" spellcheck="false" aria-label="Search" title="Search (/)">
+    </label>
+    <div class="seg" id="f-status" role="group" aria-label="Show"></div>
+    <div class="seg" id="f-view" role="group" aria-label="Thumbnails">
+      <button data-v="mine">Yours</button><button data-v="orig">Original</button><button data-v="split">Split</button>
+    </div>
+    <div class="seg" id="f-bg" role="group" aria-label="Transparency background">
+      <button data-v="chk" title="Checkerboard"><span class="swatch" style="background:repeating-conic-gradient(#555 0 25%,#2b2b2b 0 50%) 0 0/6px 6px"></span></button>
+      <button data-v="dark" title="Black"><span class="swatch" style="background:#0d0d0d"></span></button>
+      <button data-v="light" title="Light"><span class="swatch" style="background:#e8e8e8"></span></button>
+    </div>
+    <label class="size">Size <input id="zoom" type="range" min="140" max="420" step="2"></label>
+  </div>
+
+  <div class="overview">
+    <div class="ticks" id="ticks" aria-label="All slots in order"></div>
+    <div class="legend"><span><i style="background:var(--yours)"></i>yours</span><span><i style="background:var(--line-strong)"></i>still original</span><span><i style="background:var(--mut)"></i>blank</span><span><i style="background:var(--problem)"></i>needs attention</span></div>
+  </div>
+  <div id="notices"></div>
+  <div id="attention"></div>
+  <div id="sections"></div>
+  <div class="empty" id="empty" hidden></div>
+</main>
+
+<dialog id="lt" aria-label="Slot details">
+  <div class="lt">
+    <div class="lt-main">
+      <div class="lt-head">
+        <div style="min-width:0">
+          <div class="crumbs" id="d-crumbs"></div>
+          <h3 id="d-name"></h3>
+        </div>
+        <span class="grow"></span>
+        <span class="pos" id="d-pos"></span>
+        <button class="btn" id="d-prev" aria-label="Previous slot" title="Previous (←)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="btn" id="d-next" aria-label="Next slot" title="Next (→)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button class="btn" id="d-close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modes">
+        <div class="seg" id="d-modes" role="group" aria-label="Compare mode"></div>
+        <label class="opacity" id="d-opacity">Yours <input type="range" id="d-op" min="0" max="100" value="50" aria-label="Opacity of yours"></label>
+        <span class="grow"></span>
+        <button class="btn" id="d-area" title="Outline the part of the texture the game draws (A)">Drawn area</button>
+        <button class="btn" id="d-pixel" title="Show pixels without smoothing">Pixels</button>
+      </div>
+      <div class="stage" id="d-stage"></div>
+      <div class="transport" id="d-transport">
+        <button class="play" id="t-play" aria-label="Play or pause" title="Play / pause (Space)"></button>
+        <button class="btn" id="t-back" aria-label="Previous frame" title="Previous frame (,)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button class="btn" id="t-fwd" aria-label="Next frame" title="Next frame (.)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <input type="range" class="scrub" id="t-scrub" min="0" max="1000" value="0" aria-label="Position">
+        <span class="time" id="t-time"></span>
+        <select id="t-rate" aria-label="Speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+        <button class="btn on" id="t-loop" aria-pressed="true">Loop</button>
+      </div>
+    </div>
+    <aside class="insp" id="d-insp"></aside>
+  </div>
+</dialog>
+<dialog id="cfg" aria-label="Edit character.toml">
+  <div class="cfg-wrap">
+    <div class="cfg-head">
+      <h3>character.toml</h3>
+      <span id="cfg-state"></span>
+      <span class="grow"></span>
+      <button class="btn" id="cfg-reset" title="Throw away your edits and start from the file">Reset to file</button>
+      <button class="btn" id="cfg-copy">Copy</button>
+      <button class="btn primary" id="cfg-save">Save…</button>
+      <button class="btn" id="cfg-close" aria-label="Close" title="Close (Esc)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="cfg-body">
+      <form class="cfg-form" id="cfg-form" autocomplete="off" onsubmit="return false"></form>
+      <aside class="cfg-preview">
+        <header>Result</header>
+        <pre id="cfg-toml"></pre>
+        <p>Save over the project's character.toml, then run <span class="mono">famswap check</span> to refresh this page. Comments in the old file are replaced.</p>
+      </aside>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const DATA = /*FAMSWAP_DATA*/null;
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const items = DATA.items.map((it, i) => Object.assign(it, { i, problem: it.errors.length + it.warnings.length > 0 }));
+  const groups = DATA.groups;
+  const KEY = "famswap:" + DATA.id;
+  const state = Object.assign({ status: "all", view: "mine", bg: "chk", zoom: 220, mode: {}, area: false, pixel: false }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  const RATIO = { mouth: "3 / 2", portrait: "9 / 14" };
+  const HINT = {
+    sprites: "Full-screen layers: FRONT is in front of the glass or table, BACK behind it. Replace every frame of an animation.",
+    mouth: "Drawn over the idle videos while she talks. Open one to see it on your video.",
+    videos: "H.264, original size and frame rate, pure #00FF00 background.",
+    cutscenes: "Optional. These clips include backgrounds.",
+  };
+  const frameNo = n => (n.match(/(\d+)(?:_2K)?$/) || [, ""])[1];
+  const kindText = it => it.video ? `${it.duration.toFixed(2)} s · ${Math.round(it.fps)} fps` : it.format.replace("PF_", "");
+  const fill = list => {
+    const n = list.length || 1;
+    const c = list.filter(i => i.status === "custom").length, b = list.filter(i => i.status === "blank").length;
+    return `<i style="width:${c / n * 100}%"></i><i class="b" style="width:${b / n * 100}%"></i>`;
+  };
+
+  $("#title").textContent = DATA.title || "Untitled character";
+  $("#byline").innerHTML = [DATA.author && esc(DATA.author), DATA.version && "v" + esc(DATA.version), `<span class="mono">${esc(DATA.id)}</span>`].filter(Boolean).join(" · ");
+  $("#gen").textContent = `${DATA.generated} · famswap ${DATA.tool}`;
+  const replaced = items.filter(i => i.status !== "original").length;
+  $("#done").innerHTML = `${replaced}<span> / ${items.length}</span>`;
+  $("#done-bar").innerHTML = fill(items);
+  $("#nav").innerHTML = groups.map(g => {
+    const l = items.filter(i => i.group === g.id);
+    if (!l.length) return "";
+    const d = l.filter(i => i.status !== "original").length;
+    const bad = l.filter(i => i.problem).length;
+    return `<button data-g="${g.id}"><span class="t">${esc(g.title)}</span><span class="c">${d}/${l.length}</span>${bad ? `<span class="bad">${bad} need${bad > 1 ? "" : "s"} attention</span>` : ""}<span class="bar">${fill(l)}</span></button>`;
+  }).join("");
+  $("#nav").addEventListener("click", e => {
+    const b = e.target.closest("button[data-g]");
+    if (b) document.getElementById("g-" + b.dataset.g)?.scrollIntoView({ block: "start" });
+  });
+
+  const notes = [];
+  if (!DATA.ffmpeg) notes.push("<b>No video posters or lip-sync previews:</b> ffmpeg was not found. Install it and run <span class=mono>famswap check</span> again.");
+  if (!DATA.reference && !DATA.game) notes.push("<b>No originals to compare with:</b> the game was not found. Run <span class=mono>famswap check</span> with <span class=mono>--game</span>.");
+  $("#notices").innerHTML = notes.map(n => `<div class="notice">${n}</div>`).join("");
+
+  const problems = items.filter(i => i.problem);
+  const detail = m => (m.match(/\(([^)]*\d[^)]*)\)/) || [, ""])[1];
+  const kindOf = m => { const t = m.split(";")[0].replace(/\s*\([^)]*\d[^)]*\)/g, "").replace(/\b\d+x\d+\b/g, "N×N").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+  function renderAttention() {
+    if (!problems.length) { $("#attention").innerHTML = ""; return; }
+    const kinds = new Map();
+    for (const it of problems) for (const [m, e] of [...it.errors.map(m => [m, true]), ...it.warnings.map(m => [m, false])]) {
+      const k = (e ? "1" : "2") + kindOf(m);
+      (kinds.get(k) ?? kinds.set(k, { text: kindOf(m), err: e, advice: m.split(";")[1]?.trim(), slots: [] }).get(k)).slots.push([it, detail(m)]);
+    }
+    const rows = [...kinds].sort((x, y) => x[0].localeCompare(y[0])).map(([, v]) => v);
+    const errs = rows.filter(r => r.err).reduce((n, r) => n + r.slots.length, 0);
+    $("#attention").innerHTML = `<div class="attention"><header><h2>Needs attention <span>${problems.length}</span></h2><p>${errs ? `${errs} error${errs > 1 ? "s" : ""} stop <span class=mono>famswap build</span>; warnings do not.` : "Warnings only: the package still builds."}</p></header>
+      <ol>${rows.map(r => `<li><div><div class="m${r.err ? " err" : ""}">${esc(r.text)}</div>${r.advice ? `<div class="advice">${esc(r.advice.charAt(0).toUpperCase() + r.advice.slice(1))}.</div>` : ""}</div>
+        <div class="slots">${r.slots.map(([it, d]) => `<button class="slot" data-i="${it.i}" title="${esc(it.file)}">${esc(it.file.split("/").at(-1).replace(/\.(png|mp4)$/, ""))}${d ? `<span>${esc(d)}</span>` : ""}</button>`).join("")}</div></li>`).join("")}</ol></div>`;
+  }
+  $("#attention").addEventListener("click", e => {
+    const b = e.target.closest(".slot");
+    if (b) open(+b.dataset.i);
+  });
+
+  const counts = {
+    all: items.length,
+    todo: items.filter(i => i.status === "original").length,
+    custom: items.filter(i => i.status === "custom").length,
+    problem: problems.length,
+    blank: items.filter(i => i.status === "blank").length,
+  };
+  const FILTERS = [["all", "All"], ["todo", "To do"], ["custom", "Yours"], ["problem", "Needs attention"], ["blank", "Blank"]];
+  $("#f-status").innerHTML = FILTERS.filter(([k]) => counts[k] || k === "all").map(([k, t]) => `<button data-v="${k}">${t} <span class="k">${counts[k]}</span></button>`).join("");
+  if (!counts[state.status]) state.status = "all";
+  const bindSeg = (el, key, after) => {
+    const sync = () => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === state[key]));
+    el.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state[key] = b.dataset.v; sync(); save(); after(); });
+    sync();
+  };
+  const applyLook = () => {
+    document.body.classList.toggle("bg-dark", state.bg === "dark");
+    document.body.classList.toggle("bg-light", state.bg === "light");
+    document.body.classList.toggle("v-orig", state.view === "orig");
+    document.documentElement.style.setProperty("--card-w", state.zoom + "px");
+  };
+  bindSeg($("#f-status"), "status", render);
+  bindSeg($("#f-view"), "view", render);
+  bindSeg($("#f-bg"), "bg", applyLook);
+  const zoom = $("#zoom");
+  zoom.value = state.zoom;
+  zoom.addEventListener("input", () => { state.zoom = +zoom.value; applyLook(); save(); });
+  const q = $("#q");
+  let qt;
+  q.addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(render, 80); });
+  applyLook();
+
+  const matches = it => {
+    const s = state.status;
+    if ((s === "todo" && it.status !== "original") || (s === "custom" && it.status !== "custom") || (s === "blank" && it.status !== "blank") || (s === "problem" && !it.problem)) return false;
+    const t = q.value.trim().toLowerCase();
+    return !t || t.split(/\s+/).every(w => `${it.file} ${it.note} ${it.key}`.toLowerCase().includes(w));
+  };
+  const img = (src, cls = "") => src ? `<img class="${cls}" loading="lazy" decoding="async" src="${esc(src)}" alt="">` : "";
+  const thumb = it => {
+    const o = it.video ? it.orig.poster : it.orig.thumb;
+    const m = it.status === "custom" ? (it.video ? it.mine.poster : it.mine.thumb) : null;
+    const blank = it.status === "blank";
+    let h = "";
+    if (state.view === "split" && o && (m || blank)) h = img(o, "l") + img(m, "r") + `<span class="div"></span>`;
+    else if (state.view === "orig") h = img(o, "o");
+    else if (m) h = img(m);
+    else if (!blank) h = img(o, "o");
+    if (!h && !blank) h = `<span class="ph">${it.video ? "no poster" : "no preview"}</span>`;
+    if (it.video) h += `<span class="dur">${it.duration.toFixed(2)} s</span>`;
+    return h;
+  };
+  const meta = it => {
+    const st = it.status === "blank" ? "blank" : it.status === "original" ? "original" : "";
+    const bad = it.errors.length ? `<span class="bad">${it.errors.length} error${it.errors.length > 1 ? "s" : ""}</span>` : it.warnings.length ? `<span class="bad">${it.warnings.length} warning${it.warnings.length > 1 ? "s" : ""}</span>` : "";
+    return [bad, st, `${it.w}×${it.h}`, kindText(it), it.note && esc(it.note)].filter(Boolean).join(" · ");
+  };
+  const card = (it, inAnim) => `<button class="card ${it.status}${it.problem ? " problem" : ""}" data-i="${it.i}" style="--ar:${RATIO[it.group] || "16 / 9"}" title="${esc(it.file)}">
+    <span class="frame">${thumb(it)}</span>
+    <span class="cap"><span class="nm">${esc(inAnim ? frameNo(it.name) || it.name : it.name)}</span>${inAnim ? "" : `<span class="meta">${meta(it)}</span>`}</span></button>`;
+
+  let visible = [];
+  function render() {
+    visible = items.filter(matches);
+    const shown = new Set(visible.map(i => i.i));
+    $("#ticks").innerHTML = items.map(it => `<a href="#slot=${encodeURIComponent(it.file)}" class="${it.problem ? "problem" : it.status}${shown.has(it.i) ? "" : " out"}" title="${esc(it.file)}"></a>`).join("");
+    const out = [];
+    for (const g of groups) {
+      const l = visible.filter(i => i.group === g.id);
+      if (!l.length) continue;
+      const all = items.filter(i => i.group === g.id);
+      const d = all.filter(i => i.status !== "original").length;
+      let body;
+      if (g.id === "sprites") {
+        const anims = new Map();
+        for (const it of l) (anims.get(it.folder) ?? anims.set(it.folder, []).get(it.folder)).push(it);
+        body = [...anims].map(([f, fl]) => {
+          const allf = items.filter(i => i.folder === f);
+          const df = allf.filter(i => i.status !== "original").length;
+          const parts = f.replace(/^sprites\//, "").split("/");
+          const mixed = df > 0 && df < allf.length ? `<span class="mixed">${allf.length - df} original frame${allf.length - df > 1 ? "s" : ""} will flash in this animation</span>` : "";
+          return `<div class="anim"><header><span class="path">${parts.slice(0, -1).map(p => `<span>${esc(p)}/</span>`).join("")}${esc(parts.at(-1))}</span><span class="frames">${df}/${allf.length} frames · ${allf[0].w}×${allf[0].h} ${esc(allf[0].format.replace("PF_", ""))}</span>${mixed}</header><div class="grid">${fl.map(it => card(it, true)).join("")}</div></div>`;
+        }).join("");
+      } else {
+        body = `<div class="grid">${l.map(it => card(it, false)).join("")}</div>`;
+      }
+      out.push(`<section class="grp" id="g-${g.id}"><header><h2>${esc(g.title)}</h2><span class="count">${d}/${all.length}</span>${HINT[g.id] ? `<span class="hint">${HINT[g.id]}</span>` : ""}</header>${body}</section>`);
+    }
+    $("#sections").innerHTML = out.join("");
+    const empty = $("#empty");
+    empty.hidden = visible.length > 0;
+    if (!visible.length) {
+      const what = q.value.trim() ? `No slot matches “${esc(q.value.trim())}”` : "No slots in this filter";
+      empty.innerHTML = `${what}.<br><button id="clear">Clear search and filters</button>`;
+    }
+  }
+  $("#empty").addEventListener("click", e => {
+    if (!e.target.closest("#clear")) return;
+    q.value = ""; state.status = "all"; save();
+    $("#f-status").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === "all"));
+    render();
+  });
+  $("#sections").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) open(+c.dataset.i); });
+
+  const dlg = $("#lt"), stage = $("#d-stage"), insp = $("#d-insp"), tp = $("#d-transport");
+  let cur = null, vids = [], master = null, raf = 0;
+  const modesFor = it => {
+    const m = it.video ? [["side", "Side by side"], ["swipe", "Swipe"]] : [["side", "Side by side"], ["swipe", "Swipe"], ["onion", "Onion skin"], ["diff", "Difference"]];
+    if (it.face) m.push(["face", "On face"]);
+    return m;
+  };
+  const kindKey = it => it.face ? "mouth" : it.video ? "video" : "texture";
+  const listOf = it => visible.includes(it) ? visible : items;
+
+  function open(i) {
+    cur = items[i];
+    const list = listOf(cur);
+    $("#d-pos").textContent = `${list.indexOf(cur) + 1} of ${list.length}`;
+    $("#d-crumbs").textContent = cur.file.split("/").slice(0, -1).join(" / ");
+    $("#d-name").textContent = cur.name;
+    const modes = modesFor(cur);
+    let mode = state.mode[kindKey(cur)];
+    if (!modes.some(([m]) => m === mode)) mode = cur.face ? "face" : "side";
+    $("#d-modes").innerHTML = modes.map(([m, t], n) => `<button data-v="${m}" class="${m === mode ? "on" : ""}" title="${t} (${n + 1})">${t}</button>`).join("");
+    $("#d-area").hidden = !cur.visible;
+    $("#d-area").classList.toggle("on", state.area);
+    $("#d-pixel").hidden = cur.video;
+    $("#d-pixel").classList.toggle("on", state.pixel);
+    renderStage(mode);
+    renderInsp();
+    if (!dlg.open) dlg.showModal();
+    history.replaceState(null, "", "#slot=" + encodeURIComponent(cur.file));
+  }
+  function close() {
+    stopVideos();
+    dlg.close();
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  function step(d) {
+    const list = listOf(cur);
+    open(list[(list.indexOf(cur) + d + list.length) % list.length].i);
+  }
+
+  const layer = (src, cls = "") => src ? `<img class="${cls}" src="${esc(src)}" alt="" draggable="false">` : "";
+  const area = it => {
+    if (!it.visible) return "";
+    const [x0, y0, x1, y1] = it.visible;
+    return `<div class="area" style="left:${x0 / it.w * 100}%;top:${y0 / it.h * 100}%;width:${(x1 - x0) / it.w * 100}%;height:${(y1 - y0) / it.h * 100}%"></div>`;
+  };
+  const canvas = (inner, it, attrs = "", label = "") => `<div class="box"><div class="canvas${state.pixel ? " pixel" : ""}${state.area ? " show-area" : ""}" style="--ar:${it.w} / ${it.h};--arn:${it.w / it.h}" ${attrs}>${inner}${area(it)}${label}</div></div>`;
+  const notYours = it => it.status === "blank"
+    ? `<div class="none">Blank: fully transparent in game.</div>`
+    : `<div class="none"><span>Not replaced yet. Put your file at</span><span class="mono">${esc(it.file)}</span></div>`;
+  const ORIG = `<span class="lab">Original</span>`, YOURS = `<span class="lab y">Yours</span>`;
+  const video = (src, cls = "") => `<video class="${cls}" src="${esc(src)}" preload="auto" playsinline muted></video>`;
+  const swipe = (under, over, it) => canvas(`${under}${over}<div class="handle"></div><div class="tags"><span>Original</span><span>Yours</span></div>`, it, "data-swipe");
+
+  function renderStage(mode) {
+    stopVideos();
+    const it = cur;
+    stage.className = "stage";
+    $("#d-opacity").classList.toggle("on", mode === "onion");
+    tp.classList.remove("on");
+    if (mode === "face") return renderFaces(it);
+    if (it.video) {
+      const o = it.orig.video, m = it.status === "custom" ? it.mine.video : null;
+      if (mode === "swipe" && o && m) {
+        stage.innerHTML = swipe(video(o, "under"), video(m, "over"), it);
+      } else {
+        stage.classList.add("two");
+        const orig = o ? video(o) : `<div class="none"><span>The original video is not in reference/.</span><span class="mono">famswap new &lt;project&gt; --reference all</span></div>`;
+        stage.innerHTML = `<div class="pane">${canvas(orig, it, "", ORIG)}</div><div class="pane">${canvas(m ? video(m) : notYours(it), it, "", YOURS)}</div>`;
+      }
+      setupVideos();
+    } else {
+      const o = it.orig.full || it.orig.thumb, m = it.status === "custom" ? it.mine.full || it.mine.thumb : null;
+      const origOrNone = o ? layer(o) : `<div class="none">Original unavailable.</div>`;
+      if (mode === "swipe") stage.innerHTML = swipe(layer(o, "under"), layer(m, "over"), it);
+      else if (mode === "onion") stage.innerHTML = canvas(layer(o) + layer(m, "onion"), it);
+      else if (mode === "diff") stage.innerHTML = canvas(`<div style="position:absolute;inset:0;background:#000"></div>${layer(o)}${m ? `<img src="${esc(m)}" alt="" style="mix-blend-mode:difference">` : ""}`, it);
+      else {
+        stage.classList.add("two");
+        stage.innerHTML = `<div class="pane">${canvas(origOrNone, it, "", ORIG)}</div><div class="pane">${canvas(m ? layer(m) : notYours(it), it, "", YOURS)}</div>`;
+      }
+    }
+    const sw = stage.querySelector("[data-swipe]");
+    if (sw) initSwipe(sw);
+    const on = stage.querySelector(".onion");
+    if (on) on.style.opacity = $("#d-op").value / 100;
+  }
+  $("#d-op").addEventListener("input", e => { const on = stage.querySelector(".onion"); if (on) on.style.opacity = e.target.value / 100; });
+
+  function renderFaces(it) {
+    const f = it.face;
+    const rect = r => r ? `<div class="mrect" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></div>` : "";
+    const fig = (src, cap, r) => `<figure><div class="canvas" style="--ar:16 / 9"><img src="${esc(src)}" alt="" onload="this.parentNode.style.setProperty('--ar', this.naturalWidth + ' / ' + this.naturalHeight)">${rect(r)}</div><figcaption>${cap}</figcaption></figure>`;
+    const src = f.custom_video ? "your video" : "the original video";
+    const which = it.status === "custom" ? "Your mouth" : it.status === "blank" ? "Blank mouth" : "Original mouth";
+    stage.innerHTML = `<div class="faces">
+      ${f.bare ? fig(f.bare, `No mouth: ${src}, frame 0`, f.frames[0]?.rect) : ""}
+      ${f.frames.map(fr => fig(fr.img, `${which} at frame ${fr.frame}`, fr.rect)).join("")}
+      ${f.base ? fig(f.base, `Base cut from your video: <span class="mono">${esc(f.base)}</span>`, null) : ""}
+    </div>`;
+  }
+
+  function initSwipe(c) {
+    const under = c.querySelectorAll(".under"), over = c.querySelectorAll(".over"), hd = c.querySelector(".handle");
+    const set = f => {
+      f = Math.min(1, Math.max(0, f));
+      under.forEach(el => el.style.clipPath = `inset(0 ${(1 - f) * 100}% 0 0)`);
+      over.forEach(el => el.style.clipPath = `inset(0 0 0 ${f * 100}%)`);
+      hd.style.left = f * 100 + "%";
+    };
+    set(.5);
+    let drag = false;
+    const move = e => { const r = c.getBoundingClientRect(); set((e.clientX - r.left) / r.width); };
+    c.addEventListener("pointerdown", e => { drag = true; c.setPointerCapture(e.pointerId); move(e); });
+    c.addEventListener("pointermove", e => { if (drag) move(e); });
+    c.addEventListener("pointerup", () => { drag = false; });
+  }
+
+  const icon = playing => playing
+    ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>`
+    : `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>`;
+  function setupVideos() {
+    vids = [...stage.querySelectorAll("video")];
+    tp.classList.toggle("on", vids.length > 0);
+    if (!vids.length) return;
+    master = vids[vids.length - 1];
+    const loop = $("#t-loop").classList.contains("on");
+    vids.forEach(v => { v.playbackRate = +$("#t-rate").value; v.loop = loop; });
+    $("#t-play").innerHTML = icon(false);
+    master.addEventListener("loadedmetadata", tick);
+    master.addEventListener("play", () => { $("#t-play").innerHTML = icon(true); follow(); });
+    master.addEventListener("pause", () => { $("#t-play").innerHTML = icon(false); });
+    master.addEventListener("seeked", tick);
+    master.addEventListener("ended", () => { if (!master.loop) vids.forEach(v => v.pause()); });
+    tick();
+  }
+  function stopVideos() {
+    cancelAnimationFrame(raf);
+    vids.forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
+    vids = []; master = null;
+  }
+  function follow() {
+    cancelAnimationFrame(raf);
+    const go = () => {
+      if (!master || master.paused) return;
+      for (const v of vids) if (v !== master && Math.abs(v.currentTime - master.currentTime) > 0.06 && v.duration > master.currentTime) v.currentTime = master.currentTime;
+      tick();
+      raf = requestAnimationFrame(go);
+    };
+    raf = requestAnimationFrame(go);
+  }
+  function tick() {
+    if (!master) return;
+    const d = master.duration || cur.duration || 0, t = master.currentTime || 0;
+    $("#t-scrub").value = d ? t / d * 1000 : 0;
+    $("#t-time").textContent = `${t.toFixed(2)} / ${d.toFixed(2)} s · frame ${Math.round(t * (cur.fps || 24))}`;
+  }
+  const togglePlay = () => { if (master) master.paused ? vids.forEach(v => v.play().catch(() => {})) : vids.forEach(v => v.pause()); };
+  const seek = t => vids.forEach(v => { v.currentTime = Math.max(0, Math.min(t, (v.duration || t) - 0.001)); });
+  const frameStep = d => { if (!master) return; vids.forEach(v => v.pause()); seek(master.currentTime + d / (cur.fps || 24)); };
+  $("#t-play").addEventListener("click", togglePlay);
+  $("#t-back").addEventListener("click", () => frameStep(-1));
+  $("#t-fwd").addEventListener("click", () => frameStep(1));
+  $("#t-scrub").addEventListener("input", e => { if (master) { vids.forEach(v => v.pause()); seek((master.duration || 0) * e.target.value / 1000); } });
+  $("#t-rate").addEventListener("change", e => vids.forEach(v => { v.playbackRate = +e.target.value; }));
+  $("#t-loop").addEventListener("click", e => {
+    const b = e.currentTarget, on = !b.classList.contains("on");
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+    vids.forEach(v => { v.loop = on; });
+  });
+
+  function renderInsp() {
+    const it = cur;
+    const status = it.status === "custom" ? "Yours" : it.status === "blank" ? "Blank" : "Still original";
+    const facts = [
+      ["Size", `${it.w}×${it.h}`],
+      it.video ? ["Length", `${it.duration.toFixed(2)} s · ${Math.round(it.duration * it.fps)} frames at ${it.fps.toFixed(it.fps % 1 ? 2 : 0)} fps`] : ["Format", it.format.replace("PF_", "")],
+      it.note && ["Shows", esc(it.note)],
+      ["Asset", esc(it.key)],
+    ].filter(Boolean);
+    const issues = [...it.errors.map(e => `<li class="e">${esc(e)}</li>`), ...it.warnings.map(w => `<li class="w">${esc(w)}</li>`)].join("");
+    const file = it.status === "custom" ? decodeURIComponent(it.mine.full || it.mine.video || it.file) : it.file;
+    let more = "";
+    if (it.visible) {
+      const [x0, y0, x1, y1] = it.visible;
+      more += `<div><h4>Drawn area</h4><p class="note">The game draws only <code>${x1 - x0}×${y1 - y0}</code> at <code>${x0},${y0}</code>: the box around the original art. When your art goes outside it, the installer widens the sprite to the whole texture.</p></div>`;
+    }
+    if (it.face) {
+      more += `<div><h4>Lip-sync</h4><p class="note">The game stretches this texture into the dashed area over <code>${esc(it.face.video)}</code> and moves it with the head. The overlay has to cover the mouth drawn in the video completely.</p>
+        <p class="note">${it.face.base ? `Paint over <code>${esc(it.face.base)}</code> and save the result as <code>${esc(it.file)}</code>.` : `<code>famswap mouths .</code> cuts a matching base for this mouth from your video.`}</p></div>`;
+    }
+    insp.innerHTML = `<div class="state ${it.status}">${status}</div>
+      <dl>${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl>
+      ${issues ? `<div><h4>Needs attention</h4><ul class="issues">${issues}</ul></div>` : ""}
+      <div><h4>${it.status === "custom" ? "Your file" : "Your file goes here"}</h4><div class="path"><code>${esc(file)}</code><button class="btn" data-copy="${esc(file)}">Copy</button></div></div>
+      ${more}${blankControl(it)}`;
+  }
+  insp.addEventListener("click", e => {
+    const bl = e.target.closest("[data-blank-toggle]");
+    if (bl) { toggleBlank(cur.file); renderInsp(); return; }
+    if (e.target.closest("[data-open-cfg]")) { openCfg(); return; }
+    const b = e.target.closest("[data-copy]");
+    if (b) navigator.clipboard?.writeText(b.dataset.copy).then(() => toast("Path copied"), () => toast("Copy failed: select the path by hand"));
+  });
+  const toast = t => { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 1500); };
+
+  $("#d-modes").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    $("#d-modes").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    state.mode[kindKey(cur)] = b.dataset.v; save();
+    renderStage(b.dataset.v);
+  });
+  const toggleArea = () => {
+    if (!cur?.visible) return;
+    state.area = !state.area; save();
+    $("#d-area").classList.toggle("on", state.area);
+    stage.querySelectorAll(".canvas").forEach(c => c.classList.toggle("show-area", state.area));
+  };
+  $("#d-area").addEventListener("click", toggleArea);
+  $("#d-pixel").addEventListener("click", () => {
+    state.pixel = !state.pixel; save();
+    $("#d-pixel").classList.toggle("on", state.pixel);
+    stage.querySelectorAll(".canvas").forEach(c => c.classList.toggle("pixel", state.pixel));
+  });
+  $("#d-prev").addEventListener("click", () => step(-1));
+  $("#d-next").addEventListener("click", () => step(1));
+  $("#d-close").addEventListener("click", close);
+  dlg.addEventListener("cancel", e => { e.preventDefault(); close(); });
+
+  document.addEventListener("keydown", e => {
+    if ($("#cfg").open) return;
+    if (dlg.open) {
+      if (e.target.matches("input[type=range], select") && e.key.startsWith("Arrow")) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+      else if (e.key === " " && !e.target.matches("button")) { e.preventDefault(); togglePlay(); }
+      else if (e.key === ",") frameStep(-1);
+      else if (e.key === ".") frameStep(1);
+      else if (e.key === "a" || e.key === "A") toggleArea();
+      else if (/^[1-5]$/.test(e.key)) $("#d-modes").querySelectorAll("button")[+e.key - 1]?.click();
+      return;
+    }
+    if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); q.select(); }
+    else if (e.key === "Escape" && document.activeElement === q) { q.value = ""; render(); q.blur(); }
+  });
+
+
+  const LANGS = [["ja", "Japanese"], ["en", "English"], ["zh-hans", "Chinese (Simplified)"], ["zh-hant", "Chinese (Traditional)"], ["ko", "Korean"], ["fr", "French"], ["de", "German"], ["pl", "Polish"], ["ru", "Russian"], ["pt-br", "Portuguese (Brazil)"], ["es", "Spanish"], ["es-419", "Spanish (Latin America)"], ["it", "Italian"], ["tr", "Turkish"], ["th", "Thai"]];
+  const FITS = [["contain", "Contain", "Fit inside, pad with transparency"], ["cover", "Cover", "Fill the slot, crop the edges"], ["stretch", "Stretch", "Stretch to the slot size"], ["exact", "Exact", "Refuse other sizes"]];
+  const fromConfig = c => ({
+    id: c.id || "", title: c.title || "", author: c.author || "", version: c.version || "", description: c.description || "",
+    fit: c.fit || "contain",
+    blank: [...(c.blank || [])],
+    names: Object.fromEntries(Object.entries(c.names || {}).map(([k, v]) => [k, { full: v.full || "", short: v.short || "" }])),
+    overrides: Object.entries(c.overrides || {}).flatMap(([key, m]) => Object.entries(m).map(([lang, text]) => ({ key, lang, text }))),
+    replace: (c.replace || []).map(r => ({ lang: r.lang || "*", find: r.find || "", replace: r.replace || "" })),
+  });
+  const tstr = v => '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")
+    .replace(/[\u0000-\u001f\u007f]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
+  const tkey = k => /^[A-Za-z0-9_-]+$/.test(k) ? k : tstr(k);
+  function toToml(d) {
+    const L = ["# FamSwap character. Only the heroine (Femme Soule) is replaced.", ""];
+    L.push(`id = ${tstr(d.id)}`, `title = ${tstr(d.title)}`, `author = ${tstr(d.author)}`, `version = ${tstr(d.version)}`, `description = ${tstr(d.description)}`, "");
+    L.push("# Image that does not match its slot size: contain, cover, stretch or exact", `fit = ${tstr(d.fit)}`, "");
+    const bl = d.blank.map(b => b.trim()).filter(Boolean);
+    L.push("# Slots made fully transparent; paths as in the project folder, * matches anything");
+    L.push(bl.length ? `blank = [\n${bl.map(b => "  " + tstr(b) + ",").join("\n")}\n]` : "blank = []");
+    const langs = ["default", ...LANGS.map(l => l[0]), ...Object.keys(d.names).filter(k => k !== "default" && !LANGS.some(l => l[0] === k))];
+    const named = langs.filter(k => d.names[k] && (d.names[k].full.trim() || d.names[k].short.trim()));
+    if (named.length) {
+      L.push("", "# Name in the game text. [names.default] covers every language without its own section.");
+      for (const k of named) {
+        const n = d.names[k];
+        L.push("", `[names.${tkey(k)}]`);
+        if (n.full.trim()) L.push(`full = ${tstr(n.full.trim())}`);
+        if (n.short.trim()) L.push(`short = ${tstr(n.short.trim())}`);
+      }
+    }
+    const ov = new Map();
+    for (const o of d.overrides) if (o.key.trim() && o.lang && o.text !== "") (ov.get(o.key.trim()) ?? ov.set(o.key.trim(), new Map()).get(o.key.trim())).set(o.lang, o.text);
+    if (ov.size) {
+      L.push("", "# Exact text for single lines (keys from famswap names)");
+      for (const [k, m] of ov) { L.push("", `[overrides.${tkey(k)}]`); for (const [l, t] of m) L.push(`${tkey(l)} = ${tstr(t)}`); }
+    }
+    const rp = d.replace.filter(r => r.find !== "");
+    if (rp.length) {
+      L.push("", "# Replacements applied after the name");
+      for (const r of rp) L.push("", "[[replace]]", `lang = ${tstr(r.lang)}`, `find = ${tstr(r.find)}`, `replace = ${tstr(r.replace)}`);
+    }
+    return L.join("\n") + "\n";
+  }
+
+  const DKEY = KEY + ":draft";
+  const baseText = toToml(fromConfig(DATA.config));
+  let draft = null, savedText = null;
+  try {
+    const st = JSON.parse(localStorage.getItem(DKEY) || "null");
+    if (st && st.base === baseText) { draft = st.draft; savedText = st.saved || null; }
+  } catch {}
+  draft ??= fromConfig(DATA.config);
+  const persist = () => localStorage.setItem(DKEY, JSON.stringify({ base: baseText, draft, saved: savedText }));
+
+  const wild = p => new RegExp("^" + [...p].map(c => c === "*" ? ".*" : c === "?" ? "." : c.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("") + "$", "i");
+  const blankTargets = p => { p = p.trim(); if (!p) return []; const r = wild(p); return items.filter(i => !i.video && r.test(i.file)); };
+
+  const cfgState = () => {
+    const t = toToml(draft);
+    if (t === baseText) return ["Same as the file", ""];
+    if (t === savedText) return ["Saved. Run famswap check to refresh this page", ""];
+    return ["Unsaved changes", "dirty"];
+  };
+  function updateCfgState() {
+    const [txt, cls] = cfgState();
+    const el = $("#cfg-state");
+    el.textContent = txt; el.className = cls;
+    const badge = $("#cfg-badge");
+    badge.textContent = cls ? "unsaved" : "";
+    badge.className = cls;
+  }
+  const hl = t => esc(t).split("\n").map(l => l.startsWith("#") ? `<span class="c">${l}</span>` : l.startsWith("[") ? `<span class="h">${l}</span>` : l).join("\n");
+  function updatePreview() {
+    $("#cfg-toml").innerHTML = hl(toToml(draft));
+    updateCfgState();
+    validate();
+    persist();
+  }
+  function validate() {
+    const idOk = /^[A-Za-z0-9_-]+$/.test(draft.id.trim());
+    const id = $("#cfg-form [data-f=id]");
+    if (!id) return;
+    id.classList.toggle("bad", !idOk);
+    $("#v-id").textContent = idOk ? "" : "Required: ASCII letters, digits, - or _. Also the package file name.";
+    $("#v-title").textContent = draft.title.trim() ? "" : "Shown in mod lists and on install; better not empty.";
+  }
+
+  const langSelect = (v, any, attrs) => `<select class="inp" ${attrs}>${any ? `<option value="*"${v === "*" ? " selected" : ""}>Every language</option>` : ""}${LANGS.map(([c, n]) => `<option value="${c}"${v === c ? " selected" : ""}>${n} (${c})</option>`).join("")}</select>`;
+  const rm = (act, i) => `<button type="button" class="btn" data-act="${act}" data-i="${i}" aria-label="Remove" title="Remove"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
+  const namePh = (lang, part) => {
+    const d = draft.names.default?.[part]?.trim();
+    if (lang !== "default" && d) return `${d} (default)`;
+    const o = DATA.languages[lang === "default" ? "en" : lang];
+    return o ? (part === "full" ? o[0] : o[1]) + " (original)" : "";
+  };
+  const countText = p => { const n = blankTargets(p).length; return [n ? `${n} slot${n > 1 ? "s" : ""}` : p.trim() ? "matches nothing" : "", n ? "" : "zero"]; };
+
+  function renderCfg() {
+    const d = draft;
+    const field = (k, label, extra = "") => `<div class="field"><label for="cf-${k}">${label}</label><input class="inp" id="cf-${k}" data-f="${k}" value="${esc(d[k])}" ${extra}>${k === "id" ? '<span class="msg" id="v-id"></span>' : k === "title" ? '<span class="msg" id="v-title"></span>' : ""}</div>`;
+    const nameRow = (code, label) => {
+      const n = d.names[code] || { full: "", short: "" };
+      const o = DATA.languages[code];
+      return `<div class="lang">${esc(label)}<small>${code === "default" ? "every other language" : o ? esc(o[0] + " / " + o[1]) : code}</small></div>
+        <input class="inp" data-name="${code}" data-part="full" value="${esc(n.full)}" placeholder="${esc(namePh(code, "full"))}" aria-label="${esc(label)} full name">
+        <input class="inp" data-name="${code}" data-part="short" value="${esc(n.short)}" placeholder="${esc(namePh(code, "short"))}" aria-label="${esc(label)} short name">`;
+    };
+    $("#cfg-form").innerHTML = `
+      <section><h4>Package</h4>
+        ${field("id", "id", 'spellcheck="false"')}
+        ${field("title", "Title")}
+        ${field("author", "Author")}
+        ${field("version", "Version")}
+        <div class="field"><label for="cf-description">Description</label><textarea class="inp" id="cf-description" data-f="description" rows="3">${esc(d.description)}</textarea></div>
+      </section>
+      <section><h4>Images of a different size</h4>
+        <p class="help">What the installer does when your picture does not match the slot.</p>
+        <div class="fits">${FITS.map(([v, t, h]) => `<button type="button" class="fit${d.fit === v ? " on" : ""}" data-fit="${v}"><span>${t}</span><small>${h}</small></button>`).join("")}</div>
+      </section>
+      <section><h4>Blank slots</h4>
+        <p class="help">Fully transparent in game when you have no file for them. Paths as in the project folder; <span class="mono">*</span> matches anything. Slots with your own file are not affected.</p>
+        <div class="rows">${d.blank.map((b, i) => { const [c, z] = countText(b); return `<div class="row blank"><input class="inp mono" data-blank="${i}" value="${esc(b)}" placeholder="mouth/*" spellcheck="false"><span class="count ${z}" id="bc-${i}">${c}</span>${rm("rm-blank", i)}</div>`; }).join("")}</div>
+        <div class="adds"><button type="button" class="btn" data-act="add-blank">Add pattern</button>${d.blank.includes("mouth/*") ? "" : '<button type="button" class="btn" data-act="quick-mouth">Add all mouths (mouth/*)</button>'}</div>
+      </section>
+      <section><h4>Name in the game text</h4>
+        <p class="help">Replaces “Femme Soule” and “Femme” in all text tables, whole words, any case. Empty fields fall back to the default row; leave everything empty to keep the original name. Korean particles adjust automatically.</p>
+        <div class="names"><span class="hd">Language</span><span class="hd">Full name</span><span class="hd">Short name</span>
+          ${nameRow("default", "Default")}
+          ${LANGS.map(([c, n]) => nameRow(c, n)).join("")}
+        </div>
+      </section>
+      <section><h4>Single lines</h4>
+        <p class="help">Exact text for one line, for grammar the name swap cannot handle. Line keys are in <span class="mono">names_preview.tsv</span> (<span class="mono">famswap names</span>).</p>
+        <div class="rows">${d.overrides.map((o, i) => `<div class="row ov"><input class="inp mono" data-ov="${i}" data-part="key" value="${esc(o.key)}" placeholder="SYS_MEMO_120_TITLE" spellcheck="false">${langSelect(o.lang, true, `data-ov="${i}" data-part="lang"`)}<input class="inp" data-ov="${i}" data-part="text" value="${esc(o.text)}" placeholder="Text of the line">${rm("rm-ov", i)}</div>`).join("")}</div>
+        <div class="adds"><button type="button" class="btn" data-act="add-ov">Add line</button></div>
+      </section>
+      <section><h4>Replacements</h4>
+        <p class="help">Find and replace in every line after the name is swapped, e.g. to fix gendered endings.</p>
+        <div class="rows">${d.replace.map((r, i) => `<div class="row rp">${langSelect(r.lang, true, `data-rp="${i}" data-part="lang"`)}<input class="inp" data-rp="${i}" data-part="find" value="${esc(r.find)}" placeholder="Find"><input class="inp" data-rp="${i}" data-part="replace" value="${esc(r.replace)}" placeholder="Replace with">${rm("rm-rp", i)}</div>`).join("")}</div>
+        <div class="adds"><button type="button" class="btn" data-act="add-rp">Add replacement</button></div>
+      </section>`;
+    updatePreview();
+  }
+
+  const cfgForm = $("#cfg-form");
+  cfgForm.addEventListener("input", e => {
+    const t = e.target, ds = t.dataset;
+    if (ds.f) draft[ds.f] = t.value;
+    else if (ds.name) {
+      (draft.names[ds.name] ??= { full: "", short: "" })[ds.part] = t.value;
+      if (ds.name === "default") cfgForm.querySelectorAll("[data-name]").forEach(x => { if (x.dataset.name !== "default") x.placeholder = namePh(x.dataset.name, x.dataset.part); });
+    } else if (ds.blank !== undefined) {
+      draft.blank[+ds.blank] = t.value;
+      const [c, z] = countText(t.value), el = $("#bc-" + ds.blank);
+      el.textContent = c; el.className = "count " + z;
+    } else if (ds.ov !== undefined) draft.overrides[+ds.ov][ds.part] = t.value;
+    else if (ds.rp !== undefined) draft.replace[+ds.rp][ds.part] = t.value;
+    updatePreview();
+  });
+  cfgForm.addEventListener("click", e => {
+    const f = e.target.closest("[data-fit]");
+    if (f) { draft.fit = f.dataset.fit; cfgForm.querySelectorAll(".fit").forEach(x => x.classList.toggle("on", x === f)); updatePreview(); return; }
+    const b = e.target.closest("[data-act]");
+    if (!b) return;
+    const i = +b.dataset.i;
+    const act = {
+      "add-blank": () => draft.blank.push(""),
+      "quick-mouth": () => draft.blank.push("mouth/*"),
+      "rm-blank": () => draft.blank.splice(i, 1),
+      "add-ov": () => draft.overrides.push({ key: "", lang: "ru", text: "" }),
+      "rm-ov": () => draft.overrides.splice(i, 1),
+      "add-rp": () => draft.replace.push({ lang: "*", find: "", replace: "" }),
+      "rm-rp": () => draft.replace.splice(i, 1),
+    }[b.dataset.act];
+    if (!act) return;
+    act();
+    renderCfg();
+    const section = { "add-blank": 2, "quick-mouth": 2, "add-ov": 4, "add-rp": 5 }[b.dataset.act];
+    if (section !== undefined) cfgForm.querySelectorAll("section")[section].querySelector(".row:last-child .inp")?.focus();
+  });
+
+  const cfgDlg = $("#cfg");
+  function openCfg() {
+    if (dlg.open) close();
+    renderCfg();
+    cfgDlg.showModal();
+  }
+  $("#open-cfg").addEventListener("click", openCfg);
+  $("#cfg-close").addEventListener("click", () => cfgDlg.close());
+  $("#cfg-reset").addEventListener("click", () => {
+    if (toToml(draft) !== baseText && !confirm("Throw away your edits and start from character.toml?")) return;
+    draft = fromConfig(DATA.config);
+    renderCfg();
+  });
+  $("#cfg-copy").addEventListener("click", () => navigator.clipboard?.writeText(toToml(draft)).then(() => toast("character.toml copied"), () => toast("Copy failed")));
+  $("#cfg-save").addEventListener("click", async () => {
+    const text = toToml(draft);
+    const done = () => { savedText = text; updatePreview(); };
+    if (window.showSaveFilePicker) {
+      try {
+        const h = await showSaveFilePicker({ suggestedName: "character.toml", types: [{ description: "TOML", accept: { "text/plain": [".toml"] } }] });
+        const w = await h.createWritable();
+        await w.write(text);
+        await w.close();
+        done();
+        toast("Saved. Run famswap check to refresh this page");
+        return;
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+    }
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([text], { type: "text/plain" })), download: "character.toml" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    done();
+    toast("Downloaded. Move it into the project folder, replacing the old one");
+  });
+
+  function toggleBlank(file) {
+    const i = draft.blank.indexOf(file);
+    if (i >= 0) draft.blank.splice(i, 1); else draft.blank.push(file);
+    updatePreview();
+  }
+  function blankControl(it) {
+    if (it.video || it.status === "custom") return "";
+    const own = draft.blank.includes(it.file);
+    const via = draft.blank.find(p => p !== it.file && p.trim() && wild(p.trim()).test(it.file));
+    let body;
+    if (own) body = `<p class="note">Blank in your character.toml draft.</p><div><button class="btn" data-blank-toggle>Keep the original</button> <button class="btn" data-open-cfg>Open character.toml</button></div>`;
+    else if (via) body = `<p class="note">Blank through the pattern <code>${esc(via)}</code>.</p><div><button class="btn" data-open-cfg>Edit patterns</button></div>`;
+    else body = `<p class="note">${it.status === "blank" ? "Blank in the saved file." : "Shows the original unless you add your file."}</p><div><button class="btn" data-blank-toggle>Make it blank</button></div>`;
+    return `<div class="blank-ctl"><h4>In game</h4>${body}</div>`;
+  }
+  updateCfgState();
+
+  const fromHash = () => {
+    const m = location.hash.match(/^#slot=(.+)$/);
+    const it = m && items.find(i => i.file === decodeURIComponent(m[1]));
+    if (it) open(it.i);
+  };
+  window.addEventListener("hashchange", fromHash);
+  renderAttention();
+  render();
+  fromHash();
+})();
+</script>
+</body>
+</html>

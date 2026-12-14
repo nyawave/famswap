@@ -1,0 +1,27 @@
+[package]
+description = "Character swapper for PUKEY GODDESS SHOT TRICK (UE5): sprites, videos, name"
+name = "famswap"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/nyawave/famswap"
+
+[dependencies]
+anyhow = "1.0.105"
+blake3 = "1.8.9"
+clap = { version = "4.6.10", features = ["derive"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "tga", "bmp"] }
+intel_tex_2 = "0.5.0"
+oozextract = "0.5.7"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+texture2ddecoder = "0.1.2"
+toml = "1.2.3"
+zstd = "0.14.5"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
