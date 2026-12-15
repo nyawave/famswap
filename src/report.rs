@@ -151,10 +151,22 @@ fn url(p: &str) -> String {
         .join("/")
 }
 
+static TMP_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+fn tmp_seq() -> usize {
+    TMP_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 fn save_png(img: &RgbaImage, out: &Path) -> Result<()> {
-    let tmp = out.with_extension("tmp");
-    img.save_with_format(&tmp, image::ImageFormat::Png)?;
-    std::fs::rename(&tmp, out)?;
+    let tmp = out.with_extension(format!("{}.tmp", tmp_seq()));
+    img.save_with_format(&tmp, image::ImageFormat::Png)
+        .with_context(|| tmp.display().to_string())?;
+    if let Err(e) = std::fs::rename(&tmp, out) {
+        let _ = std::fs::remove_file(&tmp);
+        if !out.is_file() {
+            return Err(e).with_context(|| out.display().to_string());
+        }
+    }
     Ok(())
 }
 
@@ -191,9 +203,10 @@ fn video_file(game: Option<&Game>, src: &Orig) -> Result<(PathBuf, bool)> {
                 .find(&format!("{CONTENT_ROOT}{key}.mp4"))
                 .context("video not found")?;
             let tmp = std::env::temp_dir().join(format!(
-                "famswap-{}-{}.mp4",
+                "famswap-{}-{}-{}.mp4",
                 std::process::id(),
-                &blake3::hash(key.as_bytes()).to_hex()[..12]
+                &blake3::hash(key.as_bytes()).to_hex()[..12],
+                tmp_seq()
             ));
             std::fs::write(&tmp, g.pak.read(e)?)?;
             Ok((tmp, true))
@@ -367,6 +380,7 @@ pub fn write(
     };
     let mut spill_files: Vec<(String, PathBuf)> = Vec::new();
     let mut show_files: Vec<(String, usize, PathBuf)> = Vec::new();
+    let mut planned_bare: std::collections::HashSet<PathBuf> = Default::default();
 
     for c in &checks {
         let s = c.slot;
@@ -481,7 +495,7 @@ pub fn write(
                     .unwrap_or("blank".into());
                 let bare = cache.path(&["face-bare", &vstamp, &format!("{crop:?}")], "png");
                 let mut outs = Vec::new();
-                if !bare.is_file() {
+                if !bare.is_file() && planned_bare.insert(bare.clone()) {
                     outs.push(MouthOut {
                         texture: None,
                         frame: 0,
