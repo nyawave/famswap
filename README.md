@@ -1,12 +1,14 @@
 # FamSwap
 
-**Put your own character into PUKEY GODDESS SHOT TRICK.**
+**Put your own character into Drunken Goddess Reflux (PUKEY GODDESS SHOT TRICK).**
 
 <p align="center">
   <img src=".github/assets/character-swap.gif" alt="The game's heroine swapped for a series of custom characters with FamSwap" width="736">
 </p>
 
 FamSwap is a small, fast, open-source patcher (written in Rust) that swaps out the game's heroine, Femme Soule, for a character *you* made: her video animations, sprites, lip-sync mouths, portraits, event art, all 709 of her voice lines and even her name in all 15 languages. Everything else in the game stays exactly as it was.
+
+> **One game, two names.** On the US Steam store, and among most players, the game is known as **Drunken Goddess Reflux**; its original title is **PUKEY GODDESS SHOT TRICK**. It is the same game, so FamSwap works with either version. Its files keep the original name (`PUKEY_GODDESS_SHOT_TRICK.exe`, `PUKEY_GODDESS_SHOT_TRICK\Content\Paks\`) whichever title your store shows.
 
 Whether you just want to install a character someone shared, or you want to draw and animate your own, this tool has you covered. 💖
 
@@ -27,6 +29,7 @@ Whether you just want to install a character someone shared, or you want to draw
 ## 🎮 For players: installing a character
 
 1. Download `famswap.exe` from the [latest release](https://github.com/nyawave/famswap/releases/latest) and put it into the game folder (next to `PUKEY_GODDESS_SHOT_TRICK.exe`).
+   On Steam, the quickest way there is right-click the game in your library → **Manage** → **Browse local files**.
 2. Drag the `.famchar` file onto `famswap.exe`. Installation takes a few seconds while textures are re-encoded for the game.
 3. Launch the game and enjoy!
 
@@ -40,7 +43,7 @@ famswap uninstall                         :: bring Femme Soule back
 famswap info Lilith.famchar               :: peek inside a package (also extracts its cover image)
 ```
 
-If `famswap.exe` isn't in the game folder, just point it there with `--game "D:\Games\PUKEY GODDESS SHOT TRICK"`.
+If `famswap.exe` isn't in the game folder, just point it there with `--game "D:\Games\PUKEY GODDESS SHOT TRICK"`. FamSwap looks for the original title's folder in the default Steam libraries; if your copy is installed under a different folder name (e.g. *Drunken Goddess Reflux*), pass that folder with `--game` instead.
 
 ---
 
@@ -290,4 +293,4 @@ The license covers FamSwap's own code and documentation only. Characters made wi
 
 ## Disclaimer
 
-FamSwap is an unofficial, fan-made tool and is not affiliated with or endorsed by the developers or publishers of PUKEY GODDESS SHOT TRICK. You need your own legitimate copy of the game to use it.
+FamSwap is an unofficial, fan-made tool and is not affiliated with or endorsed by the developers or publishers of Drunken Goddess Reflux (PUKEY GODDESS SHOT TRICK). You need your own legitimate copy of the game to use it.
