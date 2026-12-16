@@ -149,6 +149,15 @@ body.v-orig .frame img.o { filter: none; opacity: 1; }
 .frame .l { clip-path: inset(0 50% 0 0); }
 .frame .div { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--fg); }
 .frame .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font: 11px var(--mono); }
+[hidden] { display: none !important; }
+.stage.voice { grid-template-rows: auto auto 1fr; align-content: start; }
+.wave { display: grid; gap: 8px; }
+.wave .canvas { width: 100%; --ar: 3 / 1; }
+.wave audio { width: 100%; }
+.wave .none.flat { position: static; padding: 8px 0; }
+.lines { grid-column: 1 / -1; display: grid; gap: 6px; }
+.lines p { margin: 0; }
+.lines b { display: inline-block; min-width: 52px; color: var(--mut); font: 11px var(--mono); }
 .frame .dur { position: absolute; right: 6px; bottom: 6px; font: 10.5px var(--mono); padding: 2px 5px; border-radius: 3px; background: rgba(0,0,0,.7); }
 .cap { display: grid; padding: 6px 1px 0; }
 .cap .nm { font: 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -405,15 +414,16 @@ const DATA = /*FAMSWAP_DATA*/null;
   const KEY = "famswap:" + DATA.id;
   const state = Object.assign({ status: "all", view: "mine", bg: "chk", zoom: 220, mode: {}, area: false, pixel: false }, JSON.parse(localStorage.getItem(KEY) || "{}"));
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
-  const RATIO = { mouth: "3 / 2", portrait: "9 / 14" };
+  const RATIO = { mouth: "3 / 2", portrait: "9 / 14", voice: "3 / 1" };
   const HINT = {
     sprites: "Full-screen layers: FRONT is in front of the glass or table, BACK behind it. Replace every frame of an animation.",
     mouth: "Drawn over the idle videos while she talks. Open one to see it on your video.",
     videos: "H.264, original size and frame rate, pure #00FF00 background.",
     cutscenes: "Optional. These clips include backgrounds.",
+    voice: "WAV, FLAC, OGG or MP3, about as long as the original. voice_script.tsv lists every line.",
   };
   const frameNo = n => (n.match(/(\d+)(?:_2K)?$/) || [, ""])[1];
-  const kindText = it => it.video ? `${it.duration.toFixed(2)} s · ${Math.round(it.fps)} fps` : it.format.replace("PF_", "");
+  const kindText = it => it.audio ? `${it.duration.toFixed(2)} s · ${it.format}` : it.video ? `${it.duration.toFixed(2)} s · ${Math.round(it.fps)} fps` : it.format.replace("PF_", "");
   const fill = list => {
     const n = list.length || 1;
     const c = list.filter(i => i.status === "custom").length, b = list.filter(i => i.status === "blank").length;
@@ -500,7 +510,7 @@ const DATA = /*FAMSWAP_DATA*/null;
     const s = state.status;
     if ((s === "todo" && it.status !== "original") || (s === "custom" && it.status !== "custom") || (s === "blank" && it.status !== "blank") || (s === "problem" && !it.problem)) return false;
     const t = q.value.trim().toLowerCase();
-    return !t || t.split(/\s+/).every(w => `${it.file} ${it.note} ${it.key}`.toLowerCase().includes(w));
+    return !t || t.split(/\s+/).every(w => `${it.file} ${it.note} ${it.key} ${Object.values(it.lines || {}).join(" ")}`.toLowerCase().includes(w));
   };
   const img = (src, cls = "") => src ? `<img class="${cls}" loading="lazy" decoding="async" src="${esc(src)}" alt="">` : "";
   const thumb = it => {
@@ -513,13 +523,13 @@ const DATA = /*FAMSWAP_DATA*/null;
     else if (m) h = img(m);
     else if (!blank) h = img(o, "o");
     if (!h && !blank) h = `<span class="ph">${it.video ? "no poster" : "no preview"}</span>`;
-    if (it.video) h += `<span class="dur">${it.duration.toFixed(2)} s</span>`;
+    if (it.video || it.audio) h += `<span class="dur">${it.duration.toFixed(2)} s</span>`;
     return h;
   };
   const meta = it => {
     const st = it.status === "blank" ? "blank" : it.status === "original" ? "original" : "";
     const bad = it.errors.length ? `<span class="bad">${it.errors.length} error${it.errors.length > 1 ? "s" : ""}</span>` : it.warnings.length ? `<span class="bad">${it.warnings.length} warning${it.warnings.length > 1 ? "s" : ""}</span>` : "";
-    return [bad, st, `${it.w}×${it.h}`, kindText(it), it.note && esc(it.note)].filter(Boolean).join(" · ");
+    return [bad, st, !it.audio && `${it.w}×${it.h}`, kindText(it), it.note && esc(it.note)].filter(Boolean).join(" · ");
   };
   const card = (it, inAnim) => `<button class="card ${it.status}${it.problem ? " problem" : ""}" data-i="${it.i}" style="--ar:${RATIO[it.group] || "16 / 9"}" title="${esc(it.file)}">
     <span class="frame">${thumb(it)}</span>
@@ -571,11 +581,11 @@ const DATA = /*FAMSWAP_DATA*/null;
   const dlg = $("#lt"), stage = $("#d-stage"), insp = $("#d-insp"), tp = $("#d-transport");
   let cur = null, vids = [], master = null, raf = 0;
   const modesFor = it => {
-    const m = it.video ? [["side", "Side by side"], ["swipe", "Swipe"]] : [["side", "Side by side"], ["swipe", "Swipe"], ["onion", "Onion skin"], ["diff", "Difference"]];
+    const m = it.audio ? [["side", "Side by side"]] : it.video ? [["side", "Side by side"], ["swipe", "Swipe"]] : [["side", "Side by side"], ["swipe", "Swipe"], ["onion", "Onion skin"], ["diff", "Difference"]];
     if (it.face) m.push(["face", "On face"]);
     return m;
   };
-  const kindKey = it => it.face ? "mouth" : it.video ? "video" : "texture";
+  const kindKey = it => it.face ? "mouth" : it.audio ? "audio" : it.video ? "video" : "texture";
   const listOf = it => visible.includes(it) ? visible : items;
 
   function open(i) {
@@ -590,7 +600,7 @@ const DATA = /*FAMSWAP_DATA*/null;
     $("#d-modes").innerHTML = modes.map(([m, t], n) => `<button data-v="${m}" class="${m === mode ? "on" : ""}" title="${t} (${n + 1})">${t}</button>`).join("");
     $("#d-area").hidden = !cur.visible;
     $("#d-area").classList.toggle("on", state.area);
-    $("#d-pixel").hidden = cur.video;
+    $("#d-pixel").hidden = cur.video || cur.audio;
     $("#d-pixel").classList.toggle("on", state.pixel);
     renderStage(mode);
     renderInsp();
@@ -615,7 +625,7 @@ const DATA = /*FAMSWAP_DATA*/null;
   };
   const canvas = (inner, it, attrs = "", label = "") => `<div class="box"><div class="canvas${state.pixel ? " pixel" : ""}${state.area ? " show-area" : ""}" style="--ar:${it.w} / ${it.h};--arn:${it.w / it.h}" ${attrs}>${inner}${area(it)}${label}</div></div>`;
   const notYours = it => it.status === "blank"
-    ? `<div class="none">Blank: fully transparent in game.</div>`
+    ? `<div class="none">${it.audio ? "Blank: silent in game." : "Blank: fully transparent in game."}</div>`
     : `<div class="none"><span>Not replaced yet. Put your file at</span><span class="mono">${esc(it.file)}</span></div>`;
   const ORIG = `<span class="lab">Original</span>`, YOURS = `<span class="lab y">Yours</span>`;
   const video = (src, cls = "") => `<video class="${cls}" src="${esc(src)}" preload="auto" playsinline muted></video>`;
@@ -628,6 +638,7 @@ const DATA = /*FAMSWAP_DATA*/null;
     $("#d-opacity").classList.toggle("on", mode === "onion");
     tp.classList.remove("on");
     if (mode === "face") return renderFaces(it);
+    if (it.audio) return renderVoice(it);
     if (it.video) {
       const o = it.orig.video, m = it.status === "custom" ? it.mine.video : null;
       if (mode === "swipe" && o && m) {
@@ -655,6 +666,19 @@ const DATA = /*FAMSWAP_DATA*/null;
     if (on) on.style.opacity = $("#d-op").value / 100;
   }
   $("#d-op").addEventListener("input", e => { const on = stage.querySelector(".onion"); if (on) on.style.opacity = e.target.value / 100; });
+
+  function renderVoice(it) {
+    stage.classList.add("two", "voice");
+    const pane = (wave, src, none, lab) => `<div class="pane wave"><div class="canvas">${wave ? layer(wave) : none}${lab}</div>${src ? `<audio controls preload="metadata" src="${esc(src)}"></audio>` : ""}</div>`;
+    const m = it.status === "custom" ? it.mine : {};
+    const origNone = `<div class="none">Original unavailable.</div>`;
+    let orig = pane(it.orig.thumb, it.orig.audio, origNone, ORIG);
+    if (it.orig.thumb && !it.orig.audio) orig = orig.replace(/<\/div>$/, `<div class="none flat"><span>To listen, extract the originals:</span><span class="mono">famswap new &lt;project&gt; --reference all</span></div></div>`);
+    const rank = l => ["ja", "en", "ru"].indexOf(l) + 1 || 9;
+    const lines = Object.entries(it.lines || {}).sort((a, b) => rank(a[0]) - rank(b[0])).map(([l, t]) => `<p><b>${esc(l)}</b> ${esc(t)}</p>`).join("");
+    stage.innerHTML = orig + pane(m.thumb, m.audio, notYours(it), YOURS) + (lines ? `<div class="lines">${lines}</div>` : "");
+    stage.querySelectorAll("audio").forEach(a => a.addEventListener("play", () => stage.querySelectorAll("audio").forEach(b => b !== a && b.pause())));
+  }
 
   function renderFaces(it) {
     const f = it.face;
@@ -706,6 +730,7 @@ const DATA = /*FAMSWAP_DATA*/null;
   function stopVideos() {
     cancelAnimationFrame(raf);
     vids.forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
+    stage.querySelectorAll("audio").forEach(a => a.pause());
     vids = []; master = null;
   }
   function follow() {
@@ -742,13 +767,13 @@ const DATA = /*FAMSWAP_DATA*/null;
     const it = cur;
     const status = it.status === "custom" ? "Yours" : it.status === "blank" ? "Blank" : "Still original";
     const facts = [
-      ["Size", `${it.w}×${it.h}`],
-      it.video ? ["Length", `${it.duration.toFixed(2)} s · ${Math.round(it.duration * it.fps)} frames at ${it.fps.toFixed(it.fps % 1 ? 2 : 0)} fps`] : ["Format", it.format.replace("PF_", "")],
+      !it.audio && ["Size", `${it.w}×${it.h}`],
+      it.audio ? ["Length", `${it.duration.toFixed(2)} s · ${it.format}`] : it.video ? ["Length", `${it.duration.toFixed(2)} s · ${Math.round(it.duration * it.fps)} frames at ${it.fps.toFixed(it.fps % 1 ? 2 : 0)} fps`] : ["Format", it.format.replace("PF_", "")],
       it.note && ["Shows", esc(it.note)],
       ["Asset", esc(it.key)],
     ].filter(Boolean);
     const issues = [...it.errors.map(e => `<li class="e">${esc(e)}</li>`), ...it.warnings.map(w => `<li class="w">${esc(w)}</li>`)].join("");
-    const file = it.status === "custom" ? decodeURIComponent(it.mine.full || it.mine.video || it.file) : it.file;
+    const file = it.status === "custom" ? decodeURIComponent(it.mine.full || it.mine.video || it.mine.audio || it.file) : it.file;
     let more = "";
     if (it.visible) {
       const [x0, y0, x1, y1] = it.visible;
@@ -820,6 +845,7 @@ const DATA = /*FAMSWAP_DATA*/null;
   const fromConfig = c => ({
     id: c.id || "", title: c.title || "", author: c.author || "", version: c.version || "", description: c.description || "",
     fit: c.fit || "contain",
+    voice_quality: c.voice_quality == null ? "" : String(c.voice_quality),
     blank: [...(c.blank || [])],
     names: Object.fromEntries(Object.entries(c.names || {}).map(([k, v]) => [k, { full: v.full || "", short: v.short || "" }])),
     overrides: Object.entries(c.overrides || {}).flatMap(([key, m]) => Object.entries(m).map(([lang, text]) => ({ key, lang, text }))),
@@ -832,6 +858,7 @@ const DATA = /*FAMSWAP_DATA*/null;
     const L = ["# FamSwap character. Only the heroine (Femme Soule) is replaced.", ""];
     L.push(`id = ${tstr(d.id)}`, `title = ${tstr(d.title)}`, `author = ${tstr(d.author)}`, `version = ${tstr(d.version)}`, `description = ${tstr(d.description)}`, "");
     L.push("# Image that does not match its slot size: contain, cover, stretch or exact", `fit = ${tstr(d.fit)}`, "");
+    if (d.voice_quality) L.push("# Voice encoding quality, 1–10", `voice_quality = ${+d.voice_quality}`, "");
     const bl = d.blank.map(b => b.trim()).filter(Boolean);
     L.push("# Slots made fully transparent; paths as in the project folder, * matches anything");
     L.push(bl.length ? `blank = [\n${bl.map(b => "  " + tstr(b) + ",").join("\n")}\n]` : "blank = []");
@@ -935,8 +962,12 @@ const DATA = /*FAMSWAP_DATA*/null;
         <p class="help">What the installer does when your picture does not match the slot.</p>
         <div class="fits">${FITS.map(([v, t, h]) => `<button type="button" class="fit${d.fit === v ? " on" : ""}" data-fit="${v}"><span>${t}</span><small>${h}</small></button>`).join("")}</div>
       </section>
+      <section><h4>Voice quality</h4>
+        <p class="help">Encoding quality of your voice lines. Higher is closer to your recording and makes the package bigger.</p>
+        <select class="inp" data-f="voice_quality" aria-label="Voice quality" style="max-width:220px"><option value="">Default (${DATA.voice_quality})</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<option value="${n}"${String(n) === d.voice_quality ? " selected" : ""}>${n}</option>`).join("")}</select>
+      </section>
       <section><h4>Blank slots</h4>
-        <p class="help">Fully transparent in game when you have no file for them. Paths as in the project folder; <span class="mono">*</span> matches anything. Slots with your own file are not affected.</p>
+        <p class="help">Images become fully transparent and voice lines silent in game when you have no file for them. Paths as in the project folder; <span class="mono">*</span> matches anything. Slots with your own file are not affected.</p>
         <div class="rows">${d.blank.map((b, i) => { const [c, z] = countText(b); return `<div class="row blank"><input class="inp mono" data-blank="${i}" value="${esc(b)}" placeholder="mouth/*" spellcheck="false"><span class="count ${z}" id="bc-${i}">${c}</span>${rm("rm-blank", i)}</div>`; }).join("")}</div>
         <div class="adds"><button type="button" class="btn" data-act="add-blank">Add pattern</button>${d.blank.includes("mouth/*") ? "" : '<button type="button" class="btn" data-act="quick-mouth">Add all mouths (mouth/*)</button>'}</div>
       </section>

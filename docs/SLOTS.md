@@ -1,6 +1,6 @@
 # Character slots
 
-This is the complete list of everything FamSwap can replace: **284 slots** in total. The same list is printed by `famswap slots` for your copy of the game.
+This is the complete list of everything FamSwap can replace: **993 slots** in total, 284 images and videos and 709 voice lines. The same list is printed by `famswap slots` for your copy of the game.
 
 A few things to keep in mind:
 
@@ -9,7 +9,7 @@ A few things to keep in mind:
 - To make a slot fully transparent instead, list it under `blank` in `character.toml` (for example `blank = ["mouth/*"]`).
 - `slots.html` in your project shows this same list visually, with the original next to your file.
 
-See the [README](../README.md) for the rules for images, videos and lip-sync.
+See the [README](../README.md) for the rules for images, videos, lip-sync and voice.
 
 ## Video animations (main) — 54
 
@@ -208,3 +208,23 @@ Frames are grouped by animation (Paper2D flipbook). FRONT is the layer in front 
 | `theme/Bacchus_GUI_03_FamLINE_fam_serif_shadow.png` | 1920×320 | DXT5 | dialogue line backdrop |
 | `theme/fam_serif_Wait_icon.png` | 76×36 | DXT5 | "next" icon |
 | `theme/Bacchus_GUI_01_DaialogueBASE-02_Fam_Obi.png` | 872×72 | BC7 | dialogue ribbon |
+
+## Voice lines — 709
+
+Every line is `voice/<KEY>.wav` (or `.flac`, `.ogg`, `.mp3`). They are 48 kHz mono except ten stereo lines (`BATTLE_TRICK_PUKEYKISS_000`–`030`, two `BATTLE_WIN_PHASE010_*`, `PAST_010_080`/`090`, `SYS_WINDOW_TITLE_*`); about an hour in total. The project's `voice_script.tsv` has every key with its length and text in all languages, and `famswap slots` prints them too.
+
+| Keys | Lines | When she says them |
+|---|---|---|
+| `BAR_F_START*`, `BAR_F_NEXTBATTLE_*` | 33 | at the bar before a round |
+| `BAR_TALK_*` | 146 | bar conversations |
+| `BAR_TALK_CHALLENGE_*` | 54 | bar conversations in challenge mode |
+| `BATTLE_B-*`, `BATTLE_D-*`, `BATTLE_CHEERS_*` | 83 | choosing, cancelling and drinking in battle |
+| `BATTLE_BOTTLE_*` | 46 | bottle roulette |
+| `BATTLE_F-TRICK_*` | 47 | her tricks |
+| `BATTLE_TRICK_*` | 45 | the player's tricks |
+| `BATTLE_WIN_*`, `BATTLE_DRAW_*` | 15 | end of a battle |
+| `EVE_*` | 178 | story events and endings |
+| `PAST_*`, `EPILOGUE_*`, `END_*` | 42 | her past, epilogue and ending |
+| `SYS_*` | 20 | title screen, menus, window title |
+
+Eleven lines have no text in the game's tables (`EVE_020_*`, `EVE_270_*` and `BATTLE_TRICK_PUKEYKISS_000_` with a trailing underscore); listen to them in `reference/voice/`.

@@ -2,6 +2,7 @@ use crate::game::{CONTENT_ROOT, Game};
 use crate::{mp4, zen};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "lowercase")]
@@ -15,6 +16,7 @@ pub enum Group {
     Events,
     Endings,
     Paintings,
+    Voice,
 }
 
 impl Group {
@@ -29,9 +31,10 @@ impl Group {
             Group::Events => "Event CGs with the character",
             Group::Endings => "Ending thumbnails with the character",
             Group::Paintings => "Paintings of the character (search mode)",
+            Group::Voice => "Voice lines",
         }
     }
-    pub fn all() -> [Group; 9] {
+    pub fn all() -> [Group; 10] {
         [
             Group::Videos,
             Group::Sprites,
@@ -42,6 +45,7 @@ impl Group {
             Group::Paintings,
             Group::Cutscenes,
             Group::Theme,
+            Group::Voice,
         ]
     }
 }
@@ -60,6 +64,11 @@ pub enum SlotKind {
         duration: f64,
         fps: f64,
     },
+    Audio {
+        channels: u32,
+        rate: u32,
+        duration: f64,
+    },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -71,17 +80,26 @@ pub struct Slot {
     pub note: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible: Option<[u32; 4]>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lines: BTreeMap<String, String>,
 }
 
 impl Slot {
     pub fn is_texture(&self) -> bool {
         matches!(self.kind, SlotKind::Texture { .. })
     }
+    pub fn is_video(&self) -> bool {
+        matches!(self.kind, SlotKind::Video { .. })
+    }
+    pub fn is_audio(&self) -> bool {
+        matches!(self.kind, SlotKind::Audio { .. })
+    }
     pub fn dims(&self) -> (u32, u32) {
         match self.kind {
             SlotKind::Texture { width, height, .. } | SlotKind::Video { width, height, .. } => {
                 (width, height)
             }
+            SlotKind::Audio { .. } => (0, 0),
         }
     }
 }
@@ -294,6 +312,7 @@ pub fn discover(game: &Game) -> Result<Vec<Slot>> {
         slots.push(Slot {
             note,
             visible,
+            lines: BTreeMap::new(),
             key,
             group,
             file,
@@ -331,6 +350,7 @@ pub fn discover(game: &Game) -> Result<Vec<Slot>> {
         slots.push(Slot {
             note: describe(&key),
             visible: None,
+            lines: BTreeMap::new(),
             key,
             group,
             file,
@@ -342,7 +362,89 @@ pub fn discover(game: &Game) -> Result<Vec<Slot>> {
             },
         });
     }
+    slots.extend(discover_voices(game)?);
     Ok(slots)
+}
+
+pub const VOICE_DIR: &str = "Audio/Voice/";
+
+pub fn voice_lines(game: &Game) -> BTreeMap<String, BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    let prefix = format!(
+        "{CONTENT_ROOT}{}{}",
+        crate::text::TEXT_DIR,
+        crate::text::TEXT_PREFIX
+    );
+    for (path, idx) in &game.toc.files {
+        if !path.starts_with(&prefix) || !path.ends_with(".uasset") {
+            continue;
+        }
+        let Ok(data) = game.toc.read_entry(*idx) else {
+            continue;
+        };
+        let Ok(pkg) = zen::ZenPackage::parse(&data) else {
+            continue;
+        };
+        let Ok(ta) = crate::text::parse(&data, &pkg) else {
+            continue;
+        };
+        for (key, texts) in ta.entries {
+            let lines: &mut BTreeMap<String, String> = out.entry(key).or_default();
+            for (l, t) in ta.langs.iter().zip(texts) {
+                if !t.is_empty() {
+                    lines.entry(l.to_lowercase()).or_insert(t);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn discover_voices(game: &Game) -> Result<Vec<Slot>> {
+    let mut found: Vec<(String, usize)> = game
+        .toc
+        .files
+        .iter()
+        .filter_map(|(p, i)| {
+            let key = p.strip_prefix(CONTENT_ROOT)?.strip_suffix(".uasset")?;
+            key.starts_with(VOICE_DIR).then(|| (key.to_string(), *i))
+        })
+        .collect();
+    if found.is_empty() {
+        return Ok(Vec::new());
+    }
+    found.sort();
+    let texts = voice_lines(game);
+    let mut out = Vec::new();
+    for (key, idx) in found {
+        let data = game.toc.read_entry(idx)?;
+        let Ok(pkg) = zen::ZenPackage::parse(&data) else {
+            continue;
+        };
+        let Ok(sw) = crate::sound::SoundWave::parse(&data, &pkg) else {
+            continue;
+        };
+        let name = file_name(&key);
+        let lines = texts.get(name).cloned().unwrap_or_default();
+        let note = lines
+            .get("en")
+            .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
+            .unwrap_or_default();
+        out.push(Slot {
+            file: format!("voice/{name}.wav"),
+            group: Group::Voice,
+            kind: SlotKind::Audio {
+                channels: sw.channels as u32,
+                rate: sw.rate as u32,
+                duration: sw.duration as f64,
+            },
+            note,
+            visible: None,
+            lines,
+            key,
+        });
+    }
+    Ok(out)
 }
 
 pub fn wildcard(pat: &str, s: &str) -> bool {

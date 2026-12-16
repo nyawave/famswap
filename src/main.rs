@@ -1,3 +1,5 @@
+mod audio;
+mod binka;
 mod cache;
 mod famchar;
 mod game;
@@ -9,6 +11,7 @@ mod pak;
 mod project;
 mod report;
 mod slots;
+mod sound;
 mod sprite;
 mod texcodec;
 mod text;
@@ -446,9 +449,10 @@ fn run(cli: Cli) -> Result<()> {
                 .filter(|a| matches!(a, famchar::AssetRef::Special(_)))
                 .count();
             println!(
-                "Textures: {} ({blanks} blank), videos: {}",
+                "Textures: {} ({blanks} blank), videos: {}, voice lines: {}",
                 m.textures.len(),
-                m.videos.len()
+                m.videos.len(),
+                m.voices.len()
             );
             for (l, n) in &m.text.names {
                 println!("Name [{l}]: {} / {}", n.full, n.short);
@@ -521,6 +525,10 @@ fn run(cli: Cli) -> Result<()> {
                                 format!("{duration:.2}s {fps:.0}fps")
                             }
                             slots::SlotKind::Texture { format, .. } => format.clone(),
+                            slots::SlotKind::Audio { duration, rate, .. } => {
+                                println!("  {:<40} {duration:6.2}s {rate} Hz  {}", s.file, s.note);
+                                continue;
+                            }
                         };
                         println!("  {:<72} {w}x{h} {extra}  {}", s.file, s.note);
                     }
@@ -542,6 +550,8 @@ fn run(cli: Cli) -> Result<()> {
                 std::fs::create_dir_all(dst.parent().unwrap())?;
                 if s.is_texture() {
                     project::original_texture(&g, &s.key)?.save(&dst)?;
+                } else if let slots::SlotKind::Audio { rate, .. } = s.kind {
+                    audio::write_wav(&dst, &project::original_voice(&g, &s.key)?, rate)?;
                 } else {
                     let e = g
                         .pak
@@ -693,10 +703,11 @@ fn install_cmd(g: &game::Game, file: &Path, quality: texcodec::Quality) -> Resul
     };
     let p = install::install(g, file, &opt, &mut log)?;
     println!(
-        "Installed in {:.0} s: {} textures, {} videos, {} text lines.\nStart the game. To restore the original: famswap uninstall",
+        "Installed in {:.0} s: {} textures, {} videos, {} voice lines, {} text lines.\nStart the game. To restore the original: famswap uninstall",
         t.elapsed().as_secs_f64(),
         p.textures,
         p.videos,
+        p.voices,
         p.text_changes.len()
     );
     Ok(())
@@ -706,11 +717,12 @@ fn status(g: &game::Game) {
     println!("Game: {}", g.paks_dir.display());
     match install::read_receipt(g) {
         Some(r) => println!(
-            "Installed character: {}, {} — {} textures, {} videos, {} lines",
+            "Installed character: {}, {} — {} textures, {} videos, {} voice lines, {} text lines",
             install::byline(&r.title, &r.version, &r.author),
             r.installed_at,
             r.textures,
             r.videos,
+            r.voices,
             r.text_lines
         ),
         None => println!("No custom character installed."),
@@ -825,10 +837,11 @@ fn self_test(gp: Option<&Path>) -> Result<()> {
         }
     }
     println!(
-        "slots: {} ({} textures, {} videos), encode size mismatches: {bad}",
+        "slots: {} ({} textures, {} videos, {} voice lines), encode size mismatches: {bad}",
         all.len(),
         all.iter().filter(|s| s.is_texture()).count(),
-        all.iter().filter(|s| !s.is_texture()).count()
+        all.iter().filter(|s| s.is_video()).count(),
+        all.iter().filter(|s| s.is_audio()).count()
     );
     let sprites = all.iter().filter(|s| s.group == slots::Group::Sprites);
     let with_geom = sprites.clone().filter(|s| s.visible.is_some()).count();
@@ -836,7 +849,7 @@ fn self_test(gp: Option<&Path>) -> Result<()> {
         "sprite slots with parsed Paper2D geometry: {with_geom}/{}",
         sprites.count()
     );
-    Ok(())
+    voice_test(&g)
 }
 
 fn verify_mod(gp: Option<&Path>, out: &Path) -> Result<()> {
@@ -884,14 +897,17 @@ fn verify_mod(gp: Option<&Path>, out: &Path) -> Result<()> {
         ),
         None => println!("installed: no receipt ({}.json is missing)", game::MOD_NAME),
     }
-    let (mut tex, mut txt, mut spr, mut lines) = (0, 0, 0, 0);
+    let (mut tex, mut txt, mut spr, mut lines, mut voices) = (0, 0, 0, 0, 0);
     for (p, i) in &m.files {
-        let d = m.read_entry(*i)?;
         let orig = g.toc.find_file(p).context("path not in base game")?;
         anyhow::ensure!(
             g.toc.entries[orig].id == m.entries[*i].id,
             "chunk id mismatch for {p}"
         );
+        if p.ends_with(".ubulk") {
+            continue;
+        }
+        let d = m.read_entry(*i)?;
         if p.ends_with("_Sprite.uasset") {
             let geom = sprite::find(&d).context("sprite geometry not found")?;
             anyhow::ensure!(geom.is_full(), "sprite not widened: {p}");
@@ -899,6 +915,21 @@ fn verify_mod(gp: Option<&Path>, out: &Path) -> Result<()> {
             continue;
         }
         let pkg = zen::ZenPackage::parse(&d)?;
+        if sound::is_sound(&pkg) {
+            let bp = p.replace(".uasset", ".ubulk");
+            let bi = m
+                .files
+                .iter()
+                .find(|(f, _)| *f == bp)
+                .context(format!("{bp} is missing"))?
+                .1;
+            let sw = sound::SoundWave::parse(&d, &pkg)?;
+            let pcm = sw.decode_from(&pkg, &m.read_entry(bi)?)?;
+            let name = p.rsplit('/').next().unwrap().replace(".uasset", ".wav");
+            audio::write_wav(&out.join(name), &pcm, sw.rate as u32)?;
+            voices += 1;
+            continue;
+        }
         if p.contains("/Text/") {
             let base = g.toc.read_entry(orig)?;
             let orig_ta = text::parse(&base, &zen::ZenPackage::parse(&base)?)?;
@@ -928,8 +959,15 @@ fn verify_mod(gp: Option<&Path>, out: &Path) -> Result<()> {
             r.text_lines
         );
     }
+    if let Some(r) = &receipt {
+        anyhow::ensure!(
+            voices == r.voices,
+            "the container has {voices} voice lines, but the receipt says {}",
+            r.voices
+        );
+    }
     println!(
-        "decoded textures: {tex}, text tables: {txt} ({lines} lines changed), widened sprites: {spr}"
+        "decoded textures: {tex}, text tables: {txt} ({lines} lines changed), widened sprites: {spr}, voice lines: {voices}"
     );
     Ok(())
 }
@@ -1059,5 +1097,122 @@ fn audit(gp: Option<&Path>, out: &Path) -> Result<()> {
         }
         writeln!(f, "{}", rec)?;
     }
+    Ok(())
+}
+
+fn voice_test(g: &game::Game) -> Result<()> {
+    let prefix = format!("{}{}", game::CONTENT_ROOT, slots::VOICE_DIR);
+    let mut files: Vec<_> = g
+        .toc
+        .files
+        .iter()
+        .filter(|(p, _)| p.starts_with(&prefix) && p.ends_with(".uasset"))
+        .collect();
+    files.sort();
+    let (mut ok, mut bad, mut exact, mut long_ok, mut max_chunks) = (0, 0, 0, 0, 0);
+    let (mut env_err, mut env_max, mut env_n, mut times_ok) = (0.0f64, 0.0f64, 0usize, 0usize);
+    for (p, i) in files {
+        let d = g.toc.read_entry(*i)?;
+        let Ok(pkg) = zen::ZenPackage::parse(&d) else {
+            continue;
+        };
+        if !sound::is_sound(&pkg) {
+            continue;
+        }
+        let res = (|| -> Result<()> {
+            let sw = sound::SoundWave::parse(&d, &pkg)?;
+            let id =
+                iostore::ChunkId::new(g.toc.entries[*i].id.id(), 0, iostore::chunk_type::BULK_DATA);
+            let ubulk = g.toc.read_chunk(&id)?;
+            let st = binka::Stream::parse(&sw.ueba, &sw.read_stream(&pkg, &ubulk)?)?;
+            let pcm = st.decode()?;
+            anyhow::ensure!(pcm[0].len() == st.samples as usize, "sample count");
+            let (rebuilt, new_ubulk) = sw.rebuild(&d, &pkg, &st, None)?;
+            let h = zen::find(&d, b"ABEU").unwrap();
+            let same = rebuilt.len() == d.len()
+                && rebuilt
+                    .iter()
+                    .zip(&d)
+                    .enumerate()
+                    .all(|(k, (a, b))| a == b || (k >= h - 36 && k < h - 20));
+            let long = {
+                let reps = (600_000 / ubulk.len().max(1)).max(2);
+                let blocks: Vec<Vec<u8>> = (0..reps).flat_map(|_| st.blocks.clone()).collect();
+                binka::Stream {
+                    samples: (blocks.len() * st.hop()) as u32,
+                    blocks,
+                    ..st.clone()
+                }
+            };
+            let (lp, lb) = sw.rebuild(&d, &pkg, &long, None)?;
+            let lpkg = zen::ZenPackage::parse(&lp)?;
+            let lsw = sound::SoundWave::parse(&lp, &lpkg)?;
+            let back = binka::Stream::parse(&lsw.ueba, &lsw.read_stream(&lpkg, &lb)?)?;
+            anyhow::ensure!(
+                back.blocks == long.blocks && back.samples == long.samples,
+                "long stream did not survive the rebuild"
+            );
+            anyhow::ensure!(
+                lpkg.bulk[1..].iter().all(|b| b.serial_size <= 256 * 1024)
+                    && lsw.chunk_count == long.chunk_count(sw.chunk_count),
+                "long stream chunks: {:?}",
+                lpkg.bulk.iter().map(|b| b.serial_size).collect::<Vec<_>>()
+            );
+            long_ok += 1;
+            max_chunks = max_chunks.max(lsw.chunk_count);
+            if same && new_ubulk == ubulk {
+                exact += 1;
+            } else {
+                let k = rebuilt
+                    .iter()
+                    .zip(&d)
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(0);
+                let kb = new_ubulk.iter().zip(&ubulk).position(|(a, b)| a != b);
+                println!(
+                    "  diff {p}: pkg at {k} (len {} vs {}), ubulk at {kb:?} (len {} vs {})",
+                    rebuilt.len(),
+                    d.len(),
+                    new_ubulk.len(),
+                    ubulk.len()
+                );
+            }
+            if let Some(env) = &sw.envelope {
+                let mine = sound::envelope(&pcm, st.rate);
+                if mine.len() == env.len() && mine.iter().zip(env).all(|(a, b)| a.1 == b.1) {
+                    times_ok += 1;
+                }
+                let n = env.len().min(mine.len());
+                let e = (0..n)
+                    .map(|k| (env[k].0 - mine[k].0).abs() as f64)
+                    .fold(0.0, f64::max);
+                env_err += (0..n)
+                    .map(|k| (env[k].0 - mine[k].0).abs() as f64)
+                    .sum::<f64>()
+                    / n.max(1) as f64;
+                env_max = env_max.max(e);
+                env_n += 1;
+            }
+            Ok(())
+        })();
+        match res {
+            Ok(()) => ok += 1,
+            Err(e) => {
+                bad += 1;
+                println!("  {p}: {e:#}");
+            }
+        }
+    }
+    println!(
+        "voice lines decoded: {ok}, failed: {bad}, rebuilt byte-exact (package + ubulk): {exact}"
+    );
+    println!(
+        "voice lines rebuilt with a longer stream (up to {max_chunks} chunks of at most 256 KiB): {long_ok}"
+    );
+    println!(
+        "voice envelopes: {env_n}, timestamps identical {times_ok}, mean abs error {:.6}, worst {:.6}",
+        env_err / env_n.max(1) as f64,
+        env_max
+    );
     Ok(())
 }

@@ -14,6 +14,8 @@ const TEMPLATE: &str = include_str!("report.html");
 const THUMB: u32 = 480;
 const PREVIEW: u32 = 1280;
 const POSTER: u32 = 480;
+const WAVE_W: u32 = 480;
+const WAVE_H: u32 = 160;
 
 pub struct Report {
     pub path: PathBuf,
@@ -26,6 +28,7 @@ struct Media {
     full: Option<String>,
     video: Option<String>,
     poster: Option<String>,
+    audio: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -52,6 +55,8 @@ struct Item {
     group: Group,
     folder: String,
     video: bool,
+    audio: bool,
+    lines: std::collections::BTreeMap<String, String>,
     w: u32,
     h: u32,
     format: String,
@@ -89,6 +94,7 @@ struct Model<'a> {
     items: Vec<Item>,
     config: &'a ProjectConfig,
     languages: std::collections::BTreeMap<&'static str, (&'static str, &'static str)>,
+    voice_quality: u8,
 }
 
 #[derive(Clone)]
@@ -114,6 +120,10 @@ enum Job {
         key: bool,
     },
     Mouth(Box<MouthJob>),
+    Waveform {
+        src: Orig,
+        out: PathBuf,
+    },
 }
 
 struct MouthOut {
@@ -237,6 +247,16 @@ fn run_job(game: Option<&Game>, job: &Job) -> Result<()> {
             r
         }
         Job::Mouth(m) => run_mouth(game, m),
+        Job::Waveform { src, out } => {
+            let pcm = match src {
+                Orig::File(p) => crate::audio::load(p)?.channels,
+                Orig::Game(key) => {
+                    crate::project::original_voice(game.context("game not found")?, key)?
+                }
+                Orig::Missing => anyhow::bail!("no source"),
+            };
+            save_png(&crate::audio::waveform(&pcm, WAVE_W, WAVE_H), out)
+        }
     }
 }
 
@@ -395,8 +415,44 @@ pub fn write(
         let (format, duration, fps) = match &s.kind {
             SlotKind::Texture { format, .. } => (format.clone(), 0.0, 0.0),
             SlotKind::Video { duration, fps, .. } => (String::new(), *duration, *fps),
+            SlotKind::Audio { rate, channels, .. } => (
+                format!(
+                    "{rate} Hz {}",
+                    if *channels == 1 { "mono" } else { "stereo" }
+                ),
+                match &s.kind {
+                    SlotKind::Audio { duration, .. } => *duration,
+                    _ => 0.0,
+                },
+                0.0,
+            ),
         };
-        if s.is_texture() {
+        if s.is_audio() {
+            if let Orig::File(p) = &osrc {
+                orig.audio = Some(url(&rel(dir, p)));
+            }
+            if !matches!(osrc, Orig::Missing) {
+                let out = cache.path(&["wave", &stamp(build, &osrc)], "png");
+                if !out.is_file() {
+                    jobs.push(Job::Waveform {
+                        src: osrc.clone(),
+                        out: out.clone(),
+                    });
+                }
+                orig.thumb = Some(cache.url(&out));
+            }
+            if let Some(p) = &custom {
+                mine.audio = Some(url(&rel(dir, p)));
+                let out = cache.path(&["wave", &file_stamp(p)], "png");
+                if !out.is_file() {
+                    jobs.push(Job::Waveform {
+                        src: Orig::File(p.clone()),
+                        out: out.clone(),
+                    });
+                }
+                mine.thumb = Some(cache.url(&out));
+            }
+        } else if s.is_texture() {
             match &osrc {
                 Orig::File(p) => {
                     let out = cache.path(&["thumb", &file_stamp(p)], "png");
@@ -574,7 +630,9 @@ pub fn write(
                 .rsplit_once('/')
                 .map(|x| x.0.to_string())
                 .unwrap_or_default(),
-            video: !s.is_texture(),
+            video: s.is_video(),
+            audio: s.is_audio(),
+            lines: s.lines.clone(),
             w,
             h,
             format,
@@ -713,6 +771,7 @@ pub fn write(
         items,
         config: cfg,
         languages: crate::text::original_names(),
+        voice_quality: crate::binka::DEFAULT_QUALITY,
     };
     let json = serde_json::to_string(&model)?.replace("</", "<\\/");
     let html = TEMPLATE.replace("/*FAMSWAP_DATA*/null", &json).replace(

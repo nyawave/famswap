@@ -6,7 +6,7 @@
   <img src=".github/assets/character-swap.gif" alt="The game's heroine swapped for a series of custom characters with FamSwap" width="736">
 </p>
 
-FamSwap is a small, fast, open-source patcher (written in Rust) that swaps out the game's heroine, Femme Soule, for a character *you* made: her video animations, sprites, lip-sync mouths, portraits, event art and even her name in all 15 languages. Everything else in the game stays exactly as it was.
+FamSwap is a small, fast, open-source patcher (written in Rust) that swaps out the game's heroine, Femme Soule, for a character *you* made: her video animations, sprites, lip-sync mouths, portraits, event art, all 709 of her voice lines and even her name in all 15 languages. Everything else in the game stays exactly as it was.
 
 Whether you just want to install a character someone shared, or you want to draw and animate your own, this tool has you covered. 💖
 
@@ -19,7 +19,7 @@ Whether you just want to install a character someone shared, or you want to draw
 - **Your game files are never modified.** The mod is installed as separate files in `Content/Paks/~mods/` and removed with one command.
 - **One file per character.** Characters are shared as a single `.famchar` file containing only the creator's art, videos and a manifest. No original game assets are included, so the game's files never get passed around. The patch is built on each player's machine from their own copy of the game.
 - **Friendly tooling for creators.** A project template with the originals for reference, a side-by-side "original ↔ yours" gallery in your browser, automatic size/codec/duration checks, a preview of every line of text with the new name, and a video converter that outputs exactly what the game expects.
-- **Partial swaps welcome.** Replace only the videos, only the name, or everything. Anything you don't provide stays original.
+- **Partial swaps welcome.** Replace only the videos, only the voice, only the name, or everything. Anything you don't provide stays original.
 - **Drag-and-drop friendly.** No console needed for the common tasks.
 
 ---
@@ -68,8 +68,9 @@ Lilith/
   slots.json         ← slot list (generated)
   slots.html         ← gallery: original on the left, yours on the right, plus any issues
   preview.png        ← package cover (optional)
+  voice_script.tsv   ← every voice line with its length and text in all languages
   reference/         ← originals for reference (never included in the package)
-  sprites/ mouth/ portrait/ events/ endings/ paintings/ theme/ videos/ videos/cutscenes/  ← YOUR files
+  sprites/ mouth/ portrait/ events/ endings/ paintings/ theme/ videos/ videos/cutscenes/ voice/  ← YOUR files
 ```
 
 Each of your files goes at the same path as its original in `reference/`, just without the `reference/` prefix:
@@ -84,6 +85,7 @@ Anything missing from your project simply stays original, so feel free to start 
 
 - Open a slot to compare side by side, with a swipe, onion skin or difference view.
 - Videos play in sync and can be stepped frame by frame. Nothing plays until you open a slot, so the page stays light.
+- Voice lines show both waveforms, both players and the line's text in every language. Search finds lines by their text too.
 - **Edit character.toml** opens a form for package info, image fitting, blank slots, names in every language, line overrides and replacements, with a live preview of the file. **Save** writes it straight back to your project (Chrome/Edge; other browsers download the file instead).
 - Previews are cached in `.famswap-cache/` inside the project. Video posters and lip-sync previews need ffmpeg.
 
@@ -122,6 +124,17 @@ While the character talks, the game stretches a mouth texture into a fixed recta
 To make this easy, `famswap mouths <project>` (requires ffmpeg) cuts each rectangle out of your idle video and saves it to `mouth_base/` at the texture's size. Paint the open or closed mouth over it and save it to `mouth/` under the same name, and the skin will match the video perfectly. `mouth_base/context/` shows the rectangle outlined on a wider crop for orientation.
 
 `check` warns you when a video's mouth runs past the rectangle or shows through an overlay. In `slots.html`, the **On face** view of a mouth slot shows the overlay composited on your video with the rectangle outlined.
+
+### Voice
+
+Every line she speaks is a slot in `voice/`, named after the game's own line key (`voice/BAR_TALK_PHASE000_060_000.wav`). `voice_script.tsv` lists them all with the original length and the text in every language; open it in a spreadsheet and record from it.
+
+- WAV, FLAC, OGG or MP3, any sample rate, mono or stereo. The file may use any of these extensions (`voice/BAR_TALK_PHASE000_060_000.flac` works too).
+- On build, the line is converted to the original's sample rate and channel count and encoded into the game's own format (Bink Audio), so the package carries compressed audio rather than your WAVs.
+- Try to stay close to the original length: the game times subtitles and animations to it. `check` warns when a line is more than half a second and 25% off, clips, or is nearly silent.
+- `blank = ["voice/*"]` silences lines you don't replace, for a character with no voice or only a few lines of her own.
+- `voice_quality = 1…10` in `character.toml` trades size for quality (default 8, a bit above the game's own bitrate).
+- `famswap new` with `--reference all` puts the originals in `reference/voice/` as WAV, so you can listen to them in the gallery.
 
 ### Name
 
@@ -172,19 +185,20 @@ For reference, the original names are: ja `ファム・スール/ファム`, zh-
 | Her paintings on the walls in search mode | 3 | DXT1 1920×1080 + mips | `paintings/` |
 | Cutscenes and the opening (EN/JP/SC) she appears in *(optional)* | 11 | MP4 | `videos/cutscenes/` |
 | Color theme: pink dialogue ribbon, light/shadow scene overlays, "next" icon *(optional)* | 5 | BC7 / DXT5 | `theme/` |
+| Her voice lines | 709 | Bink Audio, 48 kHz, mono (10 are stereo) | `voice/` |
 | Her name in text ("Femme Soule" / "Femme" and translations) | 615 lines in 8 tables | `DA_LocalizeTextData_*` | `character.toml` |
 
 The full list, with sizes and a description of every slot, lives in [docs/SLOTS.md](docs/SLOTS.md) (or run `famswap slots`).
 
 The slot list was verified against the dependency graph of all 5363 packages, all ~1000 game textures and the frames of every video, so you can be confident nothing of hers is left behind.
 
-**Left untouched on purpose:** other characters (souls/ghosts, the rabbit), the player, backgrounds, UI, sound and **voice** (~700 lines in `Audio/Voice`), scene color grading for her scenes (`T_LevelLook_LUT_*_Fam`), the credits (her name appears there next to the voice actress), and game logic.
+**Left untouched on purpose:** other characters (souls/ghosts, the rabbit), the player, backgrounds, UI, music and sound effects, scene color grading for her scenes (`T_LevelLook_LUT_*_Fam`), the credits (her name appears there next to the voice actress), and game logic.
 
 ---
 
 ## 📦 The `.famchar` format
 
-A single binary file: a header, a JSON manifest, a blob table and the blobs themselves (the author's PNG/MP4 files, with identical files stored only once). Slots are addressed by stable asset paths (`Art/Character/Fam/Texture/...`) rather than offsets into the game archives, so a package isn't tied to a specific game build and contains no original data. Every blob is integrity-checked with BLAKE3.
+A single binary file: a header, a JSON manifest, a blob table and the blobs themselves (the author's PNG/MP4 files and encoded voice lines, with identical files stored only once). Slots are addressed by stable asset paths (`Art/Character/Fam/Texture/...`) rather than offsets into the game archives, so a package isn't tied to a specific game build and contains no original data. Every blob is integrity-checked with BLAKE3.
 
 Curious about the details? See [docs/FORMAT.md](docs/FORMAT.md).
 
@@ -196,9 +210,10 @@ For the technically curious:
 - **Videos** are stored uncompressed in the pak. The mod places its MP4 files at the same paths in `zzz_FamSwap_P.pak`; the `_P` suffix gives it priority over the original.
 - **Textures** are cooked `UTexture2D` assets with a single inline mip. The patcher locates the payload in the zen package, encodes the author's image into the same format (BC7/DXT5 via the ISPC Texture Compressor) and replaces the bytes in place. Sizes, Paper2D sprite assets and materials all stay valid.
 - **Sprite frames** are Paper2D sprites whose baked geometry is trimmed to the original art. When the author's image has pixels outside that area, the matching `*_Sprite` package is patched in place, widening its quad to the full texture with the same texel-to-world scale.
+- **Voice lines** are cooked `USoundWave` packages whose audio is Bink Audio (`BINKA`) in a separate `.ubulk`, split into seekable chunks of up to 256 KiB; the game plays nothing from a larger chunk. FamSwap has its own Bink Audio encoder and decoder. On install it rebuilds the package around the new stream: duration, sample count, the amplitude envelope used for lip-sync, the chunk table and bulk data map. A line longer than the original gets as many chunks as it needs. Rebuilding all 709 original lines from their decoded streams gives byte-identical packages.
 - **The name** isn't stored in `.locres` but in the game's own `DA_LocalizeTextData_*` tables: unversioned properties `Languages[15]` + `{Key, Texts[15]}`. The table is re-serialized and the export size in the export map is updated.
 - **Patched packages** are written into a separate IoStore container `zzz_FamSwap_P.utoc/.ucas`: uncompressed, with a UE-style perfect hash table, a directory index and a container header (package store v5) holding copies of the original packages' entries.
-- **`famswap self-test`** checks reading and writing against your game files: text tables rebuild byte-for-byte, the package store matches, the hash function resolves all 5968 chunks with the original seeds, and all 219 textures encode to the exact expected size.
+- **`famswap self-test`** checks reading and writing against your game files: text tables rebuild byte-for-byte, the package store matches, the hash function resolves all 5968 chunks with the original seeds, all 219 textures encode to the exact expected size, and all 709 voice lines decode, rebuild into byte-identical packages and take a longer stream split into more chunks.
 
 ---
 

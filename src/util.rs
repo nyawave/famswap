@@ -21,6 +21,9 @@ impl<'a> Rd<'a> {
         self.pos = end;
         Ok(s)
     }
+    pub fn u16(&mut self) -> Result<u16> {
+        Ok(u16::from_le_bytes(self.bytes(2)?.try_into()?))
+    }
     pub fn u8(&mut self) -> Result<u8> {
         Ok(self.bytes(1)?[0])
     }

@@ -3,6 +3,7 @@ use anyhow::{Context, Result, bail};
 
 #[derive(Debug, Clone)]
 pub struct BulkEntry {
+    pub pos: usize,
     pub serial_offset: i64,
     pub serial_size: i64,
     pub flags: u32,
@@ -82,14 +83,17 @@ impl ZenPackage {
         r.bytes(pad)?;
         let bulk_size = r.u64()? as usize;
         let mut bulk = Vec::new();
+        let bulk_start = r.pos;
         let mut br = Rd::new(r.bytes(bulk_size)?);
         while br.pos + 32 <= br.buf.len() {
+            let pos = bulk_start + br.pos;
             let serial_offset = br.i64()?;
             let _dup = br.i64()?;
             let serial_size = br.i64()?;
             let flags = br.u32()?;
             br.u32()?;
             bulk.push(BulkEntry {
+                pos,
                 serial_offset,
                 serial_size,
                 flags,

@@ -20,6 +20,8 @@ pub struct Receipt {
     pub installed_at: String,
     pub textures: usize,
     pub videos: usize,
+    #[serde(default)]
+    pub voices: usize,
     pub text_lines: usize,
     pub files: Vec<String>,
 }
@@ -110,6 +112,7 @@ pub struct Patch {
     pub text_changes: Vec<text::Change>,
     pub textures: usize,
     pub videos: usize,
+    pub voices: usize,
 }
 
 fn spills_outside(img: &RgbaImage, [x0, y0, x1, y1]: [u32; 4]) -> bool {
@@ -291,6 +294,56 @@ pub fn build_patch(
         log(&format!("  text: {} lines changed", text_changes.len()));
     }
 
+    let mut voices = 0usize;
+    let total_voices = man.voices.len();
+    for (key, aref) in &man.voices {
+        let Some(slot) = slot_map.get(key.as_str()) else {
+            unknown.push(key.clone());
+            continue;
+        };
+        let SlotKind::Audio {
+            channels,
+            rate,
+            duration,
+        } = slot.kind
+        else {
+            continue;
+        };
+        let vpath = format!("{CONTENT_ROOT}{key}.uasset");
+        let idx = game
+            .toc
+            .find_file(&vpath)
+            .with_context(|| format!("{vpath} not found in the game"))?;
+        let data = game.toc.read_entry(idx)?;
+        let pkg = zen::ZenPackage::parse(&data)?;
+        let sw = crate::sound::SoundWave::parse(&data, &pkg).with_context(|| key.clone())?;
+        let voice = match aref {
+            AssetRef::Special(Special::Blank) => crate::sound::Voice::silence(
+                channels as usize,
+                rate,
+                (duration * rate as f64).round() as usize,
+            )?,
+            AssetRef::Blob { blob } => crate::sound::Voice::from_bytes(&pack.read_blob(*blob)?)
+                .with_context(|| format!("voice line for {key}"))?,
+        };
+        let (pkg_data, ubulk) = sw.rebuild(&data, &pkg, &voice.stream, Some(&voice.envelope))?;
+        let pkg_id = game.toc.entries[idx].id.id();
+        chunks.push(WriteChunk {
+            id: game.toc.entries[idx].id,
+            data: pkg_data,
+            path: Some(vpath.clone()),
+        });
+        chunks.push(WriteChunk {
+            id: ChunkId::new(pkg_id, 0, chunk_type::BULK_DATA),
+            data: ubulk,
+            path: Some(vpath.replace(".uasset", ".ubulk")),
+        });
+        voices += 1;
+        if voices.is_multiple_of(50) || voices == total_voices {
+            log(&format!("  voice lines: {voices}/{total_voices}"));
+        }
+    }
+
     let mut pak_files = Vec::new();
     let tmp_dir = std::env::temp_dir().join(format!("famswap-{}", std::process::id()));
     for (key, aref) in &man.videos {
@@ -334,6 +387,7 @@ pub fn build_patch(
         text_changes,
         textures,
         videos,
+        voices,
     })
 }
 
@@ -435,6 +489,7 @@ pub fn write_mod(
         installed_at: now_string(),
         textures: patch.textures,
         videos: patch.videos,
+        voices: patch.voices,
         text_lines: patch.text_changes.len(),
         files: mod_files(game)
             .iter()

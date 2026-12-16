@@ -7,7 +7,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 pub const MAGIC: &[u8; 8] = b"FAMCHAR\x1a";
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(untagged)]
@@ -57,6 +57,8 @@ pub struct Manifest {
     pub textures: BTreeMap<String, AssetRef>,
     #[serde(default)]
     pub videos: BTreeMap<String, AssetRef>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub voices: BTreeMap<String, AssetRef>,
     #[serde(default)]
     pub preview: Option<usize>,
 }
@@ -115,7 +117,7 @@ impl FamCharWriter {
         let json = serde_json::to_vec_pretty(manifest)?;
         let mut f = std::io::BufWriter::new(File::create(path)?);
         f.write_all(MAGIC)?;
-        f.write_all(&FORMAT_VERSION.to_le_bytes())?;
+        f.write_all(&manifest.format.to_le_bytes())?;
         f.write_all(&0u32.to_le_bytes())?;
         f.write_all(&(json.len() as u64).to_le_bytes())?;
         f.write_all(&json)?;

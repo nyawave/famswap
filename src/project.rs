@@ -35,6 +35,8 @@ pub struct ProjectConfig {
     pub overrides: BTreeMap<String, BTreeMap<String, String>>,
     #[serde(default)]
     pub replace: Vec<TextReplace>,
+    #[serde(default)]
+    pub voice_quality: Option<u8>,
 }
 
 pub const CONTENT_DIRS: &[&str] = &[
@@ -46,7 +48,10 @@ pub const CONTENT_DIRS: &[&str] = &[
     "paintings",
     "theme",
     "videos",
+    "voice",
 ];
+
+pub const VOICE_SCRIPT: &str = "voice_script.tsv";
 
 const TOOL_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -84,7 +89,37 @@ pub fn scan_slots(dir: &Path, game: &Game) -> Result<SlotsFile> {
         mouths: crate::mouth::discover(game),
     };
     std::fs::write(dir.join(SLOTS_FILE), serde_json::to_vec_pretty(&sf)?)?;
+    write_voice_script(dir, &sf.slots)?;
     Ok(sf)
+}
+
+pub fn write_voice_script(dir: &Path, slots: &[Slot]) -> Result<()> {
+    let voices: Vec<&Slot> = slots.iter().filter(|s| s.is_audio()).collect();
+    if voices.is_empty() {
+        return Ok(());
+    }
+    let mut langs: Vec<String> = vec!["ja".into(), "en".into(), "ru".into()];
+    for s in &voices {
+        for l in s.lines.keys() {
+            if !langs.contains(l) {
+                langs.push(l.clone());
+            }
+        }
+    }
+    let clean = |t: &str| t.replace('\t', " ").replace('\r', "").replace('\n', " / ");
+    let mut out = format!("\u{feff}file\tseconds\t{}\n", langs.join("\t"));
+    for s in voices {
+        let SlotKind::Audio { duration, .. } = s.kind else {
+            continue;
+        };
+        let cols: Vec<String> = langs
+            .iter()
+            .map(|l| clean(s.lines.get(l).map(|t| t.as_str()).unwrap_or("")))
+            .collect();
+        out.push_str(&format!("{}\t{duration:.2}\t{}\n", s.file, cols.join("\t")));
+    }
+    std::fs::write(dir.join(VOICE_SCRIPT), out)?;
+    Ok(())
 }
 
 pub fn load_slots(
@@ -140,6 +175,7 @@ pub fn unused_files(dir: &Path, slots: &[Slot]) -> Vec<String> {
             s.file
                 .to_ascii_lowercase()
                 .trim_end_matches(".png")
+                .trim_end_matches(".wav")
                 .to_string()
         })
         .collect();
@@ -154,7 +190,8 @@ pub fn unused_files(dir: &Path, slots: &[Slot]) -> Vec<String> {
             let lower = f.to_ascii_lowercase();
             let (stem, ext) = lower.rsplit_once('.').unwrap_or((&lower, ""));
             let key = if ext == "mp4" { lower.as_str() } else { stem };
-            (ext == "mp4" || IMAGE_EXTS.contains(&ext)) && !known.contains(key)
+            (ext == "mp4" || IMAGE_EXTS.contains(&ext) || crate::audio::EXTS.contains(&ext))
+                && !known.contains(key)
         })
         .collect()
 }
@@ -165,6 +202,11 @@ pub fn find_custom(dir: &Path, slot: &Slot) -> Option<PathBuf> {
     let base = dir.join(&slot.file);
     if slot.is_texture() {
         IMAGE_EXTS
+            .iter()
+            .map(|e| base.with_extension(e))
+            .find(|p| p.is_file())
+    } else if slot.is_audio() {
+        crate::audio::EXTS
             .iter()
             .map(|e| base.with_extension(e))
             .find(|p| p.is_file())
@@ -203,6 +245,7 @@ pub fn create_template(
         "paintings",
         "theme",
         "videos/cutscenes",
+        "voice",
     ] {
         std::fs::create_dir_all(dir.join(g))?;
     }
@@ -229,6 +272,11 @@ pub fn create_template(
                         std::fs::write(&dst, game.pak.read(e)?)?;
                     }
                 }
+                SlotKind::Audio { rate, .. } => {
+                    if reference == Reference::All {
+                        crate::audio::write_wav(&dst, &original_voice(game, &s.key)?, *rate)?;
+                    }
+                }
             }
             if (i + 1) % 25 == 0 || i + 1 == n {
                 log(&format!("  originals: {}/{n}", i + 1));
@@ -243,6 +291,20 @@ pub fn create_template(
         log,
     )?;
     Ok(())
+}
+
+pub fn original_voice(game: &Game, key: &str) -> Result<Vec<Vec<f32>>> {
+    let vpath = format!("{}{key}.uasset", crate::game::CONTENT_ROOT);
+    let idx = game.toc.find_file(&vpath).context("voice line not found")?;
+    let data = game.toc.read_entry(idx)?;
+    let pkg = zen::ZenPackage::parse(&data)?;
+    let sw = crate::sound::SoundWave::parse(&data, &pkg)?;
+    let id = crate::iostore::ChunkId::new(
+        game.toc.entries[idx].id.id(),
+        0,
+        crate::iostore::chunk_type::BULK_DATA,
+    );
+    sw.decode_from(&pkg, &game.toc.read_chunk(&id)?)
 }
 
 pub fn original_texture(game: &Game, key: &str) -> Result<image::RgbaImage> {
@@ -332,6 +394,10 @@ short = "New"
 # Korean particles (이/가, 은/는, 을/를, 과/와, 이랑/랑…) are adjusted automatically.
 # To list every changed line:  famswap names <project folder>
 
+# Voice lines: put recordings into voice/ (wav, flac, ogg or mp3; any sample rate).
+# The text of every line is in voice_script.tsv. Encoding quality, 1–10:
+# voice_quality = 8
+
 # Override a single line (take the key from the names report):
 # [overrides.SYS_MEMO_040_TITLE]
 # ru = "Новое Имя"
@@ -359,6 +425,8 @@ Rules:\n\
  * Videos: MP4 H.264, same size and FPS, pure green #00FF00 background (chroma key).\n\
    Don't use bright green on the character itself. Keep the original duration if you can.\n\
    Converter: famswap video my_clip.mov --slot T_FAM_BOW_A -o videos/T_FAM_BOW_A.mp4\n\
+ * Voice: voice/<LINE>.wav (or .flac/.ogg/.mp3), any sample rate, mono is best.\n\
+   The text of every line is in voice_script.tsv. Silence a line with blank = [\"voice/...\"].\n\
  * preview.png in the project root is the package cover (optional).\n\n\
 Commands:\n\
   famswap check .      — validate the project and refresh the slots.html gallery\n\
@@ -466,8 +534,27 @@ pub fn check_project<'a>(dir: &Path, cfg: &ProjectConfig, slots: &'a [Slot]) -> 
                     }
                     Err(e) => c.errors.push(format!("{e}")),
                 },
+                SlotKind::Audio { duration, .. } => match crate::audio::load(&p) {
+                    Ok(a) => {
+                        let d = a.duration();
+                        if (d - duration).abs() > 0.5 && (d - duration).abs() > duration * 0.25 {
+                            c.warnings.push(format!(
+                                "duration {d:.2}s, original is {duration:.2}s; the game may cut it off or wait for it"
+                            ));
+                        }
+                        if a.clipped() {
+                            c.warnings
+                                .push("clipping; lower the recording level".into());
+                        } else if a.peak() < 0.01 {
+                            c.warnings
+                                .push("almost silent; raise the recording level".into());
+                        }
+                    }
+                    Err(e) => c.errors.push(format!("{e:#}")),
+                },
             }
-        } else if s.is_texture() && cfg.blank.iter().any(|p| wildcard(p, &s.file)) {
+        } else if (s.is_texture() || s.is_audio()) && cfg.blank.iter().any(|p| wildcard(p, &s.file))
+        {
             c.status = Status::Blank;
         }
         out.push(c);
@@ -570,8 +657,12 @@ pub fn build(
         match &c.status {
             Status::Original => {}
             Status::Blank => {
-                man.textures
-                    .insert(c.slot.key.clone(), AssetRef::Special(Special::Blank));
+                let map = if c.slot.is_audio() {
+                    &mut man.voices
+                } else {
+                    &mut man.textures
+                };
+                map.insert(c.slot.key.clone(), AssetRef::Special(Special::Blank));
             }
             Status::Custom(p) => {
                 i += 1;
@@ -601,6 +692,16 @@ pub fn build(
                         man.videos
                             .insert(c.slot.key.clone(), AssetRef::Blob { blob });
                     }
+                    SlotKind::Audio { channels, rate, .. } => {
+                        let a = crate::audio::load(p)?;
+                        let pcm = crate::audio::conform(&a, *channels as usize, *rate);
+                        let quality = cfg.voice_quality.unwrap_or(crate::binka::DEFAULT_QUALITY);
+                        let v = crate::sound::Voice::encode(&pcm, *rate, quality)
+                            .with_context(|| p.display().to_string())?;
+                        let blob = w.add(&v.to_bytes())?;
+                        man.voices
+                            .insert(c.slot.key.clone(), AssetRef::Blob { blob });
+                    }
                 }
                 if i % 20 == 0 || i == n_custom {
                     log(&format!("  packed {i}/{n_custom}"));
@@ -622,16 +723,24 @@ pub fn build(
             break;
         }
     }
-    if man.textures.is_empty() && man.videos.is_empty() && man.text.is_empty() {
+    if man.textures.is_empty()
+        && man.videos.is_empty()
+        && man.voices.is_empty()
+        && man.text.is_empty()
+    {
         bail!("the project replaces nothing; put your files into sprites/, videos/, etc.");
+    }
+    if man.voices.is_empty() {
+        man.format = 1;
     }
     let blobs = w.blob_count();
     let size = w.finish(out, &man)?;
     log(&format!(
-        "Built: {} — {} textures, {} videos, {blobs} unique files, {:.1} MB",
+        "Built: {} — {} textures, {} videos, {} voice lines, {blobs} unique files, {:.1} MB",
         out.display(),
         man.textures.len(),
         man.videos.len(),
+        man.voices.len(),
         size as f64 / 1048576.0
     ));
     Ok(man)
