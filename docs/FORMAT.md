@@ -37,13 +37,13 @@ Packages without voice lines are written as version 1, so older FamSwap releases
 | 4 | envelope point count E, `u32` |
 | 8·E | envelope: amplitude `f32`, time in seconds `f32` |
 
-`build` converts the author's recording to the slot's sample rate and channel count and encodes it, so the installer only has to split the stream into chunks and write the package.
+`build` converts the author's recording to the slot's sample rate and channel count and encodes it, so the installer only has to split the stream into chunks of at most 256 KiB (as many as the line needs) and write the package.
 
 ## Manifest
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "id": "lilith",
   "title": "Lilith Rose",
   "author": "nick",
@@ -74,7 +74,7 @@ Packages without voice lines are written as version 1, so older FamSwap releases
 }
 ```
 
-* A slot key is the asset path under `/Game/Bacchus/` without an extension. Textures live in IoStore `.uasset` packages, videos are `.mp4` files in the pak.
+* A slot key is the asset path under `/Game/Bacchus/` without an extension. Textures live in IoStore `.uasset` packages, voice lines in `.uasset` packages with their audio in a `.ubulk`, videos are `.mp4` files in the pak.
 * `"blank"` is a fully transparent texture of the slot's size, or silence as long as the original line.
 * `voices` is omitted when empty; it requires format version 2.
 * `game_build` is a fingerprint of the game container the package was built against. If it differs from the player's game, the installer only prints a warning.
