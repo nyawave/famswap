@@ -1,6 +1,6 @@
 # Character slots
 
-This is the complete list of everything FamSwap can replace: **993 slots** in total, 284 images and videos and 709 voice lines. The same list is printed by `famswap slots` for your copy of the game.
+This is the complete list of everything FamSwap can replace: **998 slots** in total, 289 images and videos and 709 voice lines. The same list is printed by `famswap slots` for your copy of the game.
 
 A few things to keep in mind:
 
@@ -138,22 +138,27 @@ Frames are grouped by animation (Paper2D flipbook). FRONT is the layer in front 
 | `portrait/T_FAM_STAND1_I_TYPEA.png` | 2220×4312 | BC7 | full-body portrait, variant A |
 | `portrait/T_FAM_STAND2_I_TYPEA.png` | 2220×4312 | BC7 | full-body portrait, variant A |
 
-## Event CGs featuring the character — 19
+## Event CGs featuring the character — 24
 
 | File | Size | Format | Description |
 |---|---|---|---|
 | `events/T_EVENT_000_020.png` | 1920×1080 | BC7 | event CG |
+| `events/T_EVENT_000_060_Wave.png` | 3584×2048 | BC7 | event CG, waving arm, 7×4 frame sheet |
 | `events/T_EVENT_000_095.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_000_100.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_000_120.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_020_010.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_020_020.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_020_025.png` | 1920×1080 | BC7 | event CG |
+| `events/T_EVENT_040_010.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_040_020.png` | 1920×1080 | BC7 | event CG |
+| `events/T_EVENT_040_030.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_040_040.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_040_050.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_030_010.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_030_020.png` | 1920×1080 | BC7 | event CG |
+| `events/T_EVENT_050_030.png` | 1920×1080 | BC7 | event CG |
+| `events/T_EVENT_050_040.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_050_060.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_050_070.png` | 1920×1080 | BC7 | event CG |
 | `events/T_EVENT_050_080.png` | 1920×1080 | BC7 | event CG |
