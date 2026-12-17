@@ -216,7 +216,7 @@ For the technically curious:
 - **Voice lines** are cooked `USoundWave` packages whose audio is Bink Audio (`BINKA`) in a separate `.ubulk`, split into seekable chunks of up to 256 KiB; the game plays nothing from a larger chunk. FamSwap has its own Bink Audio encoder and decoder. On install it rebuilds the package around the new stream: duration, sample count, the amplitude envelope used for lip-sync, the chunk table and bulk data map. A line longer than the original gets as many chunks as it needs. Rebuilding all 709 original lines from their decoded streams gives byte-identical packages.
 - **The name** isn't stored in `.locres` but in the game's own `DA_LocalizeTextData_*` tables: unversioned properties `Languages[15]` + `{Key, Texts[15]}`. The table is re-serialized and the export size in the export map is updated.
 - **Patched packages** are written into a separate IoStore container `zzz_FamSwap_P.utoc/.ucas`: uncompressed, with a UE-style perfect hash table, a directory index and a container header (package store v5) holding copies of the original packages' entries.
-- **`famswap self-test`** checks reading and writing against your game files: text tables rebuild byte-for-byte, the package store matches, the hash function resolves all 5968 chunks with the original seeds, all 224 textures encode to the exact expected size, and all 709 voice lines decode, rebuild into byte-identical packages and take a longer stream split into more chunks.
+- **`famswap self-test`** checks reading and writing against your game files: text tables rebuild byte-for-byte, the package store matches, the hash function resolves all 5970 chunks with the original seeds, all 224 textures encode to the exact expected size, and all 709 voice lines decode, rebuild into byte-identical packages and take a longer stream split into more chunks.
 
 ---
 
@@ -237,7 +237,7 @@ CI (`.github/workflows/build.yml`) runs the tests and builds `famswap.exe` and t
 
 ## ⚠️ Known limitations
 
-- Tested on the 2026-12-10 game build (UE `5.8-CL-58902052`). After a game update, run `famswap check <project> --rescan`. Slots that no longer exist are skipped with a warning.
+- Tested on game version 1.0.2 (Steam build 27430232, UE `5.8-CL-58902052`). After a game update, run `famswap check <project> --rescan`. Slots that no longer exist are skipped with a warning.
 - Only one custom character can be installed at a time; a new install replaces the previous one.
 - If another mod also changes `DA_LocalizeTextData_*`, whichever loads last wins (FamSwap uses the `zzz_` prefix to load late).
 
