@@ -363,16 +363,37 @@ pub fn build_patch(
         }
         pak_files.push((path, PakSource::File(staged)));
     }
-    if !unknown.is_empty() {
+    let (unsupported, missing): (Vec<&String>, Vec<&String>) = unknown.iter().partition(|k| {
+        game.toc
+            .find_file(&format!("{CONTENT_ROOT}{k}.uasset"))
+            .is_some()
+            || game.pak.find(&format!("{CONTENT_ROOT}{k}.mp4")).is_some()
+    });
+    let sample = |keys: &[&String]| {
+        let mut s = keys
+            .iter()
+            .take(5)
+            .map(|k| k.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        if keys.len() > 5 {
+            s.push_str(", …");
+        }
+        s
+    };
+    if !missing.is_empty() {
         log(&format!(
             "  ! {} slot(s) from the package not found in this game version (skipped): {}",
-            unknown.len(),
-            unknown
-                .iter()
-                .take(5)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(", ")
+            missing.len(),
+            sample(&missing)
+        ));
+    }
+    if !unsupported.is_empty() {
+        log(&format!(
+            "  ! {} slot(s) from the package aren't supported by this FamSwap version, \
+             probably made with a newer or modified one (skipped, these stay original): {}",
+            unsupported.len(),
+            sample(&unsupported)
         ));
     }
     let textures = man.textures.len()
