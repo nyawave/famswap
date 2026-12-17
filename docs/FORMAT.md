@@ -50,7 +50,7 @@ Packages without voice lines are written as version 1, so older FamSwap releases
   "version": "1.0",
   "description": "…",
   "game_build": "4b15b80dfd6e679b",
-  "tool_version": "0.2.0",
+  "tool_version": "0.2.1",
   "text": {
     "names": {
       "default": { "full": "Lilith Rose", "short": "Lilith" },
